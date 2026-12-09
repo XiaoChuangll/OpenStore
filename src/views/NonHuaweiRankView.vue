@@ -29,7 +29,7 @@ const category = ref('');
 const goHome = () => goBackOrHome(router);
 
 onActivated(() => {
-  layoutStore.setPageInfo('第三方应用榜', true, goHome);
+  layoutStore.setPageInfo('第三方', true, goHome);
 });
 
 onUnmounted(() => {

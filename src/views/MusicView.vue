@@ -2389,10 +2389,6 @@ onUnmounted(() => {
 
 .playlist-card {
   cursor: pointer;
-  transition: transform 0.2s;
-}
-.playlist-card:hover {
-  transform: translateY(-4px);
 }
 .cover-wrapper {
   position: relative;
@@ -2495,7 +2491,6 @@ onUnmounted(() => {
   box-sizing: border-box;
   z-index: 10;
 }
-.rank-card:hover { transform: translateY(-2px); }
 .rank-cover-wrapper {
   width: 100px;
   flex-shrink: 0;
@@ -2644,10 +2639,6 @@ onUnmounted(() => {
 .album-card, .artist-card {
   cursor: pointer;
   text-align: center;
-  transition: transform 0.2s;
-}
-.album-card:hover, .artist-card:hover {
-  transform: translateY(-4px);
 }
 
 .album-cover, .artist-cover {
@@ -2695,7 +2686,6 @@ onUnmounted(() => {
   box-shadow: var(--el-box-shadow-light);
 }
 .personalized-card:hover {
-  transform: translateY(-4px);
   box-shadow: var(--el-box-shadow);
 }
 
@@ -2770,8 +2760,7 @@ onUnmounted(() => {
 }
 
 .personalized-card-v2:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--el-box-shadow);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .daily-card-v2, .like-card-v2 {
@@ -2848,8 +2837,7 @@ onUnmounted(() => {
   transition: transform 0.2s, box-shadow 0.2s;
 }
 .fm-card-v2:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--el-box-shadow);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .fm-card-v2::after {

@@ -551,15 +551,7 @@ const runQuery = async () => {
 .stat-hint { font-size: 11px; color: var(--el-text-color-placeholder); }
 .mode-toggle { margin-top: 2px; height: auto; padding: 0; font-size: 11px; }
 
-/*
- * 按钮加载时不许动。
- *
- * el-button 的 :loading 会把一个转圈图标 **插进文字前面**，按钮因此变宽 20px
- * （实测 166px → 186px），同一排后面的按钮全体右移、加载结束又弹回来 —— 就是
- * 「点一下整排都动一下」的原因。
- * 这里把那个图标改成脱离文档流的底部进度条：不占宽度、不挤文字，
- * 加载中的半透明遮罩（EP 自带的 .is-loading::before）继续保留，一眼能看出在跑。
- */
+/* 按钮加载时把转圈图标改成不占宽度的底部进度条，避免整排按钮被撑动。 */
 .database-admin :deep(.el-button.is-loading > .el-icon.is-loading) {
   position: absolute;
   top: auto;

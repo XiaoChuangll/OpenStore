@@ -41,8 +41,10 @@ const TABS = [
   { label: '总榜', path: '/rank/total' },
   { label: '飙升榜', path: '/rank/growth' },
   { label: '下载量', path: '/rank/history' },
-  { label: '第三方应用榜', path: '/rank/non-huawei' },
-  { label: '分类榜', path: '/rank/category' }
+  { label: '第三方', path: '/rank/non-huawei' },
+  { label: '分类榜', path: '/rank/category' },
+  { label: '评分榜', path: '/rank/rating' },
+  { label: '口碑榜', path: '/rank/reputation' }
 ] as const;
 
 const router = useRouter();
@@ -106,7 +108,9 @@ onMounted(() => {
     () => import('../views/GrowthRankView.vue'),
     () => import('../views/HistoryRankView.vue'),
     () => import('../views/NonHuaweiRankView.vue'),
-    () => import('../views/CategoryRankView.vue')
+    () => import('../views/CategoryRankView.vue'),
+    () => import('../views/RatingRankView.vue'),
+    () => import('../views/ReputationRankView.vue')
   ];
   window.setTimeout(() => {
     preload.forEach((load) => { void load().catch(() => {}); });

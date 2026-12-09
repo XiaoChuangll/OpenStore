@@ -111,9 +111,9 @@
         <div class="view-total-badge">共 {{ formatCategoryCount(totalCount || appList.length) }} 个应用</div>
       </div>
 
-      <div class="apps-grid-container">
-        <div v-if="loading" class="apps-grid">
-          <div class="app-card skeleton-card" v-for="i in 12" :key="i">
+      <div class="apps-grid-container" v-loading="loading && appList.length > 0">
+        <div v-if="loading && appList.length === 0" class="apps-grid">
+          <div class="app-card skeleton-card" v-for="i in pageSize" :key="i">
             <el-skeleton animated>
               <template #template>
                 <div class="skeleton-content">
@@ -144,8 +144,8 @@
         </div>
       </div>
 
-      <!-- Pagination -->
-      <div class="pagination-container" v-if="!loading && (appList.length > 0 || currentPage > 1)">
+      <!-- Pagination：翻页加载中也保持可见，避免页码条消失/重现导致位置跳动 -->
+      <div class="pagination-container" v-if="appList.length > 0 || currentPage > 1">
         <el-button 
           :disabled="currentPage === 1" 
           @click="changePage(-1)"
@@ -171,7 +171,7 @@ defineOptions({
   name: 'AppsView'
 });
 
-import { ref, watch, computed, onActivated, onBeforeUnmount } from 'vue';
+import { ref, watch, computed, onActivated, onBeforeUnmount, onMounted, nextTick } from 'vue';
 import { Search, Menu, Connection, CircleClose, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 // 分类图标集中在 utils 里，和「分类增长排行」共用同一份
 import { CATEGORY_ICON_MAP } from '../utils/category-icons';
@@ -191,7 +191,46 @@ const appList = ref<any[]>([]);
 const loading = ref(false);
 const categoriesLoading = ref(false);
 const currentPage = ref(1);
-const pageSize = ref(20);
+
+/*
+ * 桌面端每页应用数量不再写死：按窗口尺寸动态计算（列数 × 行数），页码随之重算。
+ * 移动端仍固定 20 个/页。列数由容器宽度 / 卡片最小宽得出，行数由视口高度估出。
+ */
+const DESKTOP_CARD_MIN = 240;
+const GRID_GAP = 16;
+const CARD_ROW_H = 106;
+const GRID_TOP_OFFSET = 320;
+const MOBILE_PAGE_SIZE = 20;
+
+const isDesktop = () => window.innerWidth > 768;
+const gridWidth = () => {
+  const el =
+    document.querySelector<HTMLElement>('.apps-grid-container') ||
+    document.querySelector<HTMLElement>('.apps-container');
+  return el?.clientWidth || Math.min(1200, window.innerWidth) - 40;
+};
+const calcPageSize = () => {
+  if (!isDesktop()) return MOBILE_PAGE_SIZE;
+  const columns = Math.max(1, Math.floor((gridWidth() + GRID_GAP) / (DESKTOP_CARD_MIN + GRID_GAP)));
+  const rows = Math.max(3, Math.min(8, Math.floor((window.innerHeight - GRID_TOP_OFFSET) / CARD_ROW_H)));
+  return columns * rows;
+};
+const pageSize = ref(calcPageSize());
+
+let resizeTimer: number | null = null;
+const applyPageSize = () => {
+  const next = calcPageSize();
+  if (next === pageSize.value) return;
+  pageSize.value = next;
+  // 首页分类卡片不涉及分页；不在本页时先只更新每页数量，切回来由 onActivated 重取
+  if (viewMode.value === 'home' || !pageActive.value) return;
+  currentPage.value = 1;
+  void fetchApps();
+};
+const handleResize = () => {
+  if (resizeTimer) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(applyPageSize, 220);
+};
 const totalCount = ref(0);
 const hasMore = ref(false);
 let categoriesRequestId = 0;
@@ -484,15 +523,16 @@ const fetchApps = async () => {
   }
 };
 
-const changePage = (delta: number) => {
+/* 翻页：先取数，等新列表渲染完再滚到列表顶部，避免滚动位置被骨架高度变化夹住。 */
+const changePage = async (delta: number) => {
   const newPage = currentPage.value + delta;
   if (newPage < 1) return;
   currentPage.value = newPage;
-  fetchApps();
-  // Scroll to top of grid
-  const grid = document.querySelector('.apps-grid');
-  if (grid) {
-    grid.scrollIntoView({ behavior: 'smooth' });
+  await fetchApps();
+  await nextTick();
+  const anchor = document.querySelector('.apps-grid-container') as HTMLElement | null;
+  if (anchor) {
+    anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -610,10 +650,20 @@ watch(showHomeSkeleton, (visible) => {
   }
 }, { immediate: true });
 
+onMounted(() => {
+  // 挂载后测量一次实际容器宽度，纠正初始估算误差
+  applyPageSize();
+  window.addEventListener('resize', handleResize);
+});
+
 onBeforeUnmount(() => {
   if (skeletonProgressTimer) {
     clearInterval(skeletonProgressTimer);
   }
+  if (resizeTimer) {
+    window.clearTimeout(resizeTimer);
+  }
+  window.removeEventListener('resize', handleResize);
 });
 
 </script>
@@ -873,7 +923,7 @@ onBeforeUnmount(() => {
 
 .category-card {
   min-height: 72px;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 12px 14px;
   display: flex;
   align-items: center;
@@ -944,7 +994,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   border: 1px solid var(--el-color-primary-light-7);
   background-color: var(--el-color-primary-light-9);
-  box-shadow: 0 4px 10px rgba(64, 158, 255, 0.12);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
   transition: all 0.2s ease;
 }
 
@@ -952,13 +1002,13 @@ onBeforeUnmount(() => {
   background-color: var(--el-color-primary-light-8);
   border-color: var(--el-color-primary-light-5);
   color: var(--el-color-primary);
-  box-shadow: 0 6px 14px rgba(64, 158, 255, 0.18);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--el-color-primary) 18%, transparent);
   transform: translateX(-1px);
 }
 
 .back-btn:active {
   transform: translateX(0);
-  box-shadow: 0 2px 6px rgba(64, 158, 255, 0.14);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--el-color-primary) 14%, transparent);
 }
 
 .apps-grid {
@@ -971,18 +1021,12 @@ onBeforeUnmount(() => {
   padding-bottom: 24px;
 }
 
-/*
- * 这里以前写死过 min-height（810px / 680px / 520px），本意是让页码条在翻页时别跳。
- * 但卡片行高 90px、行距 16px、每页 20 个：4 列满页才 540px，3 列 753px，2 列 1072px——
- * 三个常数和实际布局全都对不上，4 列时满页都会白空 270px，不满页更夸张。
- * 与其留一大片空白换页码条不动，不如让页码条贴着内容走。
- */
+/* 网格容器不加 min-height，让页码条贴着内容走，避免翻页时出现大段空白。 */
 .apps-grid-container {
   min-height: 0;
 }
 
 .category-card:hover {
-  transform: translateY(-2px);
   box-shadow: 0 10px 20px rgba(15, 23, 42, 0.22);
 }
 

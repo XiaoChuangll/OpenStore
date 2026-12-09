@@ -77,7 +77,7 @@ const labels = {
   total: '总榜',
   growth: '飙升榜',
   history: '下载量',
-  nonHuawei: '第三方应用榜',
+  nonHuawei: '第三方',
   category: '分类榜'
 };
 </script>
@@ -125,5 +125,9 @@ const labels = {
 }
 :deep(.el-tabs__nav-wrap::after) {
   height: 1px;
+}
+/* 放开页签内容区的裁剪，否则卡片 hover 阴影会在页签边界被切断 */
+:deep(.el-tabs__content) {
+  overflow: visible;
 }
 </style>

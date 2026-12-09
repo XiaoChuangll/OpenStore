@@ -120,6 +120,11 @@
       </article>
     </section>
 
+    <!-- 数据同步状态（完整卡片） -->
+    <div class="sync-section">
+      <SystemStatusCard />
+    </div>
+
     <!-- 每个页面的关键接口 -->
     <section class="page-checks">
       <header class="section-head">
@@ -176,6 +181,7 @@ import {
   WarningFilled,
 } from '@element-plus/icons-vue';
 import dayjs from 'dayjs';
+import SystemStatusCard from '../components/SystemStatusCard.vue';
 
 const router = useRouter();
 
@@ -421,6 +427,11 @@ useActiveScope(startAutoCheck, stopAutoCheck);
   animation: fadeIn 0.4s ease-out;
 }
 
+/* 数据同步卡片：卡片自带 margin-bottom，这里只补顶部间距 */
+.sync-section {
+  margin-top: 16px;
+}
+
 /* ---------- 总览 ---------- */
 .overview {
   --accent: var(--el-color-success);
@@ -578,12 +589,12 @@ useActiveScope(startAutoCheck, stopAutoCheck);
   border-radius: 16px;
   background-color: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .service-card:hover {
   border-color: var(--el-border-color);
-  box-shadow: var(--el-box-shadow);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .service-card.is-offline {

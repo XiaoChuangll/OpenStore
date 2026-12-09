@@ -278,13 +278,97 @@
         </div>
       </el-collapse-transition>
     </section>
+
+    <!-- 解析邀测链接 -->
+    <section class="panel">
+      <div
+        class="panel-head is-clickable"
+        role="button"
+        tabindex="0"
+        :aria-expanded="openPanels.invite"
+        @click="togglePanel('invite')"
+        @keydown.enter.prevent="togglePanel('invite')"
+        @keydown.space.prevent="togglePanel('invite')"
+      >
+        <span class="panel-index">3</span>
+        <div class="panel-text">
+          <h2 class="panel-title">解析邀测链接</h2>
+        </div>
+        <el-icon class="panel-caret" :class="{ 'is-open': openPanels.invite }"><ArrowDown /></el-icon>
+      </div>
+
+      <el-collapse-transition>
+        <div v-show="openPanels.invite" class="panel-body">
+          <el-form :model="inviteForm" label-position="top">
+            <el-form-item label="邀测分享链接或任务 ID">
+              <el-input
+                v-model="inviteForm.input"
+                placeholder="粘贴邀测分享链接或 32 位测试任务 ID"
+                clearable
+                spellcheck="false"
+                @keyup.enter="parseInviteLink"
+              >
+                <template #prefix>
+                  <el-icon><Link /></el-icon>
+                </template>
+              </el-input>
+            </el-form-item>
+
+            <el-form-item label="解析结果">
+              <div v-if="inviteResult" class="parse-result" v-loading="inviteParsing">
+                <div class="app-result">
+                  <el-image :src="inviteResult.app_info?.app_icon" class="app-result-icon" fit="cover">
+                    <template #error><span /></template>
+                  </el-image>
+                  <div class="app-result-main">
+                    <div class="app-result-head">
+                      <h3 class="app-result-name">{{ inviteResult.app_info?.app_name || '未知应用' }}</h3>
+                      <el-tag :type="inviteResult.task_info?.status === 0 ? 'success' : 'info'" size="small" effect="plain">
+                        {{ inviteResult.task_info?.status === 0 ? '可测' : '任务' }}
+                      </el-tag>
+                    </div>
+                    <p class="app-result-sub">
+                      <span v-if="inviteResult.app_info?.version_name" class="app-result-pkg">v{{ inviteResult.app_info.version_name }}</span>
+                      <span v-if="inviteResult.task_id" class="app-result-id">{{ inviteResult.task_id }}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div class="invite-links">
+                  <a v-if="inviteResult.links?.apptest_join" :href="inviteResult.links.apptest_join" target="_blank" rel="noopener" class="invite-link-btn">去测试</a>
+                  <a v-if="inviteResult.links?.invite_test_wap" :href="inviteResult.links.invite_test_wap" target="_blank" rel="noopener" class="invite-link-btn is-ghost">网页版</a>
+                </div>
+
+                <p v-if="inviteResult.task_info?.start_time" class="invite-period">
+                  测试期：{{ fmtInviteDate(inviteResult.task_info.start_time) }} ~ {{ fmtInviteDate(inviteResult.task_info.end_time) }}
+                </p>
+              </div>
+
+              <div v-else-if="inviteError" class="parse-empty">
+                <el-icon><CircleClose /></el-icon>
+                <span>{{ inviteError }}</span>
+              </div>
+
+              <div v-else class="parse-empty">
+                <el-icon><Link /></el-icon>
+                <span>粘贴邀测分享链接或任务 ID 后解析，结果显示在这里</span>
+              </div>
+            </el-form-item>
+
+            <div class="submit-actions">
+              <el-button type="primary" :loading="inviteParsing" :icon="Search" @click="parseInviteLink">解析</el-button>
+            </div>
+          </el-form>
+        </div>
+      </el-collapse-transition>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
 import { ElMessage } from 'element-plus';
-import { Link, Back, Check, ArrowDown } from '@element-plus/icons-vue';
+import { Link, Back, Check, ArrowDown, Search, CircleClose } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
 import { getTopicDetail, submitAppSubmission } from '../services/api';
 import AppDetailCard from '../components/AppDetailCard.vue';
@@ -311,10 +395,46 @@ type SubmittedAppInfo = {
 const parsing = ref(false);
 const topicParsing = ref(false);
 
-// 两个面板可展开/折叠，提交收录默认展开
-const openPanels = reactive({ collection: true, submission: false });
-const togglePanel = (key: 'collection' | 'submission') => {
+// 三个面板可展开/折叠，提交收录默认展开
+const openPanels = reactive({ collection: true, submission: false, invite: false });
+const togglePanel = (key: 'collection' | 'submission' | 'invite') => {
   openPanels[key] = !openPanels[key];
+};
+
+// 解析邀测链接
+const inviteForm = reactive({ input: '' });
+const inviteParsing = ref(false);
+const inviteResult = ref<any>(null);
+const inviteError = ref('');
+
+const fmtInviteDate = (raw?: string) => {
+  if (!raw) return '--';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleString('zh-CN');
+};
+
+const parseInviteLink = async () => {
+  const input = inviteForm.input.trim();
+  if (!input || inviteParsing.value) return;
+  inviteParsing.value = true;
+  inviteError.value = '';
+  inviteResult.value = null;
+  try {
+    const res = await hmApi.get<any>('/miaomiao/invite-test', { input });
+    if (res?.success && res.data) {
+      inviteResult.value = res.data;
+      if (!res.data.links?.apptest_join) {
+        inviteError.value = '已解析，但未取到测试入口链接';
+      }
+    } else {
+      inviteError.value = res?.data?.error || '解析失败，请检查链接或任务 ID';
+    }
+  } catch (e: any) {
+    inviteError.value = e?.message || '解析失败';
+  } finally {
+    inviteParsing.value = false;
+  }
 };
 
 const form = reactive({
@@ -1145,6 +1265,44 @@ const handleSubstanceInput = (value: string) => {
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
   word-break: break-all;
+}
+
+/* ---------- 邀测链接解析结果 ---------- */
+.invite-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.invite-link-btn {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.16s ease;
+}
+
+.invite-link-btn:hover {
+  opacity: 0.9;
+}
+
+.invite-link-btn.is-ghost {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  border: 1px solid var(--el-border-color-lighter);
+}
+
+.invite-period {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 /* ---------- 专题元信息 ---------- */

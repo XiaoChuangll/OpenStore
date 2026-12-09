@@ -393,7 +393,6 @@ onBeforeUnmount(() => {
 
 .topic-card:hover,
 .topic-card:focus-visible {
-  transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--el-color-primary) 40%, transparent);
   box-shadow: 0 12px 26px -14px rgba(15, 23, 42, 0.45);
 }

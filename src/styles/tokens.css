@@ -1,50 +1,42 @@
-/* 设计令牌：配色 / 圆角 / 阴影 / 控件高度。改主题优先改这里，别在组件里写死色值 */
+/* 设计令牌：配色 / 圆角 / 阴影 / 控件高度。
+ * 本版对齐 Qmart（原生鸿蒙应用商店）的视觉语言：
+ *   近黑正文 + 纯白卡片 + 发丝级边框 + 品牌蓝 #0a59f7，整体走 Apple 式的克制风。
+ * 改主题优先改这里，别在组件里写死色值。
+ */
 
 :root {
-  /* 主色：标准蓝 */
+  /* 主色：Qmart 品牌蓝 */
+  --el-color-primary: #0a59f7;
+  --el-color-primary-light-3: #3b82f6;
+  --el-color-primary-light-5: #60a5fa;
+  --el-color-primary-light-7: #93c5fd;
+  --el-color-primary-light-8: #bfdbfe;
+  --el-color-primary-light-9: #eaf2ff;
+  --el-color-primary-dark-2: #0847c8;
 
-/* 语义色统一降低饱和度，只做小面积点缀 */
+  --el-color-success: #08743e;
+  --el-color-success-light-3: #3a9a67;
+  --el-color-success-light-5: #6cb891;
+  --el-color-success-light-7: #a3d5bb;
+  --el-color-success-light-8: #c1e4d1;
+  --el-color-success-light-9: #e6f4ec;
+  --el-color-success-dark-2: #065c32;
 
-/* 中性文字（slate 色阶） */
+  --el-color-warning: #915000;
+  --el-color-warning-light-3: #b07a33;
+  --el-color-warning-light-5: #c9a566;
+  --el-color-warning-light-7: #e0cba3;
+  --el-color-warning-light-8: #ecdec2;
+  --el-color-warning-light-9: #f8f1e4;
+  --el-color-warning-dark-2: #6f3e00;
 
-/* 分隔线 / 填充 */
-
-/* 圆角与阴影 */
-
-/* 控件默认高度全局统一为 36px（原 32px），表单内外一致 */
-  
-  --el-color-primary: #2563eb;
-  --el-color-primary-light-3: #5b8cf0;
-  --el-color-primary-light-5: #92b3f5;
-  --el-color-primary-light-7: #c3d5fa;
-  --el-color-primary-light-8: #dbe6fc;
-  --el-color-primary-light-9: #eef4fe;
-  --el-color-primary-dark-2: #1d4ed8;
-
-  
-  --el-color-success: #2f9e63;
-  --el-color-success-light-3: #63b98a;
-  --el-color-success-light-5: #97d1b1;
-  --el-color-success-light-7: #c5e6d5;
-  --el-color-success-light-8: #d8efe3;
-  --el-color-success-light-9: #eaf7f0;
-  --el-color-success-dark-2: #268052;
-
-  --el-color-warning: #c88a2e;
-  --el-color-warning-light-3: #d6a763;
-  --el-color-warning-light-5: #e4c597;
-  --el-color-warning-light-7: #eddcc4;
-  --el-color-warning-light-8: #f2e7d7;
-  --el-color-warning-light-9: #f9f3ea;
-  --el-color-warning-dark-2: #a06e25;
-
-  --el-color-danger: #c94f4f;
-  --el-color-danger-light-3: #d97d7d;
-  --el-color-danger-light-5: #e4a6a6;
-  --el-color-danger-light-7: #edcdcd;
-  --el-color-danger-light-8: #f2dddd;
-  --el-color-danger-light-9: #f9eeee;
-  --el-color-danger-dark-2: #a14040;
+  --el-color-danger: #b3261e;
+  --el-color-danger-light-3: #c65c56;
+  --el-color-danger-light-5: #d88f8b;
+  --el-color-danger-light-7: #e9c0be;
+  --el-color-danger-light-8: #f0d7d5;
+  --el-color-danger-light-9: #f9eceb;
+  --el-color-danger-dark-2: #8f1e18;
 
   --el-color-info: #64748b;
   --el-color-info-light-3: #93a1b3;
@@ -54,75 +46,77 @@
   --el-color-info-light-9: #f1f3f6;
   --el-color-info-dark-2: #4c5769;
 
-  
-  --el-text-color-primary: #0f172a;
-  --el-text-color-regular: #334155;
-  --el-text-color-secondary: #64748b;
-  --el-text-color-placeholder: #94a3b8;
-  --el-text-color-disabled: #cbd5e1;
+  /* 近黑正文 / 灰阶辅助文字 */
+  --el-text-color-primary: #1d1d1f;
+  --el-text-color-regular: #3a3a3c;
+  --el-text-color-secondary: #6b6b6b;
+  --el-text-color-placeholder: #737373;
+  --el-text-color-disabled: #d4d4d4;
 
-  
-  --el-border-color: #e2e8f0;
-  --el-border-color-light: #e8edf4;
-  --el-border-color-lighter: #eef2f7;
-  --el-border-color-extra-light: #f5f7fa;
-  --el-border-color-dark: #cbd5e1;
-  --el-fill-color: #f1f5f9;
-  --el-fill-color-light: #f5f7fa;
-  --el-fill-color-lighter: #f8fafc;
-  --el-bg-color-page: #f7f8fa;
+  /* 发丝级边框 + 浅灰填充 */
+  --el-border-color: #e7e7e7;
+  --el-border-color-light: #ececec;
+  --el-border-color-lighter: #f0f0f0;
+  --el-border-color-extra-light: #f5f5f5;
+  --el-border-color-dark: #d4d4d4;
+  --el-fill-color: #f2f2f2;
+  --el-fill-color-light: #f5f5f5;
+  --el-fill-color-lighter: #fafafa;
+  --el-fill-color-extra-light: #fbfbfb;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #ffffff;
+  --el-bg-color-overlay: #ffffff;
 
-  
+  /* 圆角与阴影 */
   --el-border-radius-base: 10px;
   --el-border-radius-small: 8px;
-  --el-box-shadow-light: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
-  --el-box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
-  --el-box-shadow-lighter: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --el-box-shadow-light: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --el-box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  --el-box-shadow-lighter: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --card-shadow-hover: 0 16px 36px -18px rgba(0, 0, 0, 0.3);
 
-  
   --el-component-size: 36px;
 }
 
 html.dark {
-  /* 深色主题：冷灰底 + 明确的蓝色主色（不用偏紫的浅蓝紫） */
-  
-  --el-color-primary: #6ea8fe;
-  --el-color-primary-light-3: #5685cc;
-  --el-color-primary-light-5: #42669c;
-  --el-color-primary-light-7: #2f4a70;
-  --el-color-primary-light-8: #283e5d;
-  --el-color-primary-light-9: #213148;
-  --el-color-primary-dark-2: #8bbcfd;
+  --el-color-primary: #4da3ff;
+  --el-color-primary-light-3: #3f86cc;
+  --el-color-primary-light-5: #32699f;
+  --el-color-primary-light-7: #274f78;
+  --el-color-primary-light-8: #223f5e;
+  --el-color-primary-light-9: #1a2f46;
+  --el-color-primary-dark-2: #6fb5ff;
 
-  --el-color-success: #57c98a;
-  --el-color-success-light-9: #1c2f25;
-  --el-color-warning: #dfb266;
-  --el-color-warning-light-9: #2f2718;
-  --el-color-danger: #e08a85;
-  --el-color-danger-light-9: #30201f;
-  --el-color-info: #94a3b8;
-  --el-color-info-light-9: #22262e;
+  --el-color-success: #4cdb91;
+  --el-color-success-light-9: #12291e;
+  --el-color-warning: #f2b252;
+  --el-color-warning-light-9: #2c2414;
+  --el-color-danger: #ff7272;
+  --el-color-danger-light-9: #301a1a;
+  --el-color-info: #a1a1a1;
+  --el-color-info-light-9: #1e1e1e;
 
-  --el-bg-color: #16181d;
-  --el-bg-color-page: #0f1115;
-  --el-bg-color-overlay: #1b1e24;
-  --el-fill-color: #1e2229;
-  --el-fill-color-light: #22262e;
-  --el-fill-color-lighter: #1a1d23;
-  --el-fill-color-extra-light: #171a1f;
+  --el-bg-color: #111111;
+  --el-bg-color-page: #0a0a0a;
+  --el-bg-color-overlay: #161616;
+  --el-fill-color: #222222;
+  --el-fill-color-light: #1e1e1e;
+  --el-fill-color-lighter: #161616;
+  --el-fill-color-extra-light: #161616;
 
-  --el-border-color: rgba(255, 255, 255, 0.14);
-  --el-border-color-light: rgba(255, 255, 255, 0.1);
-  --el-border-color-lighter: rgba(255, 255, 255, 0.08);
-  --el-border-color-extra-light: rgba(255, 255, 255, 0.05);
-  --el-border-color-dark: rgba(255, 255, 255, 0.2);
+  --el-border-color: #282828;
+  --el-border-color-light: #242424;
+  --el-border-color-lighter: #1f1f1f;
+  --el-border-color-extra-light: #1a1a1a;
+  --el-border-color-dark: #3a3a3a;
 
-  --el-text-color-primary: #f1f5f9;
-  --el-text-color-regular: #cbd5e1;
-  --el-text-color-secondary: #94a3b8;
-  --el-text-color-placeholder: #6b7280;
-  --el-text-color-disabled: #4b5563;
+  --el-text-color-primary: #ededed;
+  --el-text-color-regular: #d1d1d1;
+  --el-text-color-secondary: #a1a1a1;
+  --el-text-color-placeholder: #8e8e8e;
+  --el-text-color-disabled: #4a4a4a;
 
   --el-box-shadow-light: 0 1px 2px rgba(0, 0, 0, 0.4);
   --el-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --card-shadow-hover: 0 16px 36px -18px rgba(0, 0, 0, 0.6);
 }

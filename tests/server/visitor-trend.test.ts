@@ -116,16 +116,29 @@ describe('访客趋势天粒度窗口', () => {
     expect(rows[0].unique_ip).toBe(2);
   });
 
-  it('本周窗口从周一起：周日那天往前 6 天就是周一（所以周日时本周 = 最近7天）', async () => {
-    // 本周天数 = 距周一的天数 + 1（含今天）
-    const span = daysSinceMonday() + 1;
-    const dates = (await trendRows(db, span)).map((r) => String(r.date));
+  it('本周窗口从周一起：本周一在窗口内、上周日在窗口外', async () => {
+    // 独立库：这些行别影响上面按「今天」计数的用例
+    const week = await makeDb();
+    try {
+      // 本周一 12:00 该进窗口，上周日 12:00 不该进
+      await week.run('INSERT INTO visitors (timestamp, ip) VALUES (?, ?)', [
+        utcForBeijing(daysSinceMonday(), 12),
+        '10.2.0.1'
+      ]);
+      await week.run('INSERT INTO visitors (timestamp, ip) VALUES (?, ?)', [
+        utcForBeijing(daysSinceMonday() + 1, 12),
+        '10.2.0.2'
+      ]);
 
-    expect(span).toBeLessThanOrEqual(7);
-    expect(dates[0]).toBe(bjMonday());
-    expect(dates).not.toContain(bjDateAgo(span));
-    // 周一那条已经进了本周窗口，说明起点就是周一（而不是滚动 7 天）
-    expect(dates).toContain(bjMonday());
+      const span = daysSinceMonday() + 1;
+      const dates = (await trendRows(week, span)).map((r) => String(r.date));
+
+      expect(span).toBeLessThanOrEqual(7);
+      expect(dates).toContain(bjMonday());
+      expect(dates).not.toContain(bjDateAgo(span));
+    } finally {
+      await week.close();
+    }
   });
 
   it('offset 把窗口整体往回推，且与当前窗口不重叠', async () => {

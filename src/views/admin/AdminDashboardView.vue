@@ -630,8 +630,8 @@ const handleSwitchTab = (tabName: any) => {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background-color: var(--el-fill-color-light);
+  border-radius: 16px;
+  background-color: var(--el-fill-color-lighter);
   transition: width 0.2s ease;
 }
 
@@ -640,9 +640,9 @@ const handleSwitchTab = (tabName: any) => {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 14px;
+  gap: 9px;
+  height: 52px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 
@@ -655,7 +655,7 @@ const handleSwitchTab = (tabName: any) => {
 .admin-brand-name {
   font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: -0.01em;
   color: var(--el-text-color-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -695,42 +695,59 @@ const handleSwitchTab = (tabName: any) => {
   border-right: none;
   border-radius: 0;
   background-color: transparent;
-  padding: 4px 0 8px;
+  padding: 6px 0 10px;
   overflow: hidden;
 }
 
-/* 分组之间拉一条细分隔线，和面板导航一致 */
-.admin-menu :deep(.el-menu-item-group ~ .el-menu-item-group .el-menu-item-group__title) {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
+/* 分组标题：小号 + 加字距，作为轻量分区标识 */
 .admin-menu :deep(.el-menu-item-group__title) {
-  padding: 8px 14px 2px;
-  font-size: 12px;
+  padding: 12px 10px 6px 18px;
+  font-size: 11px;
   line-height: 1.4;
-  color: var(--el-text-color-secondary);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--el-text-color-placeholder);
 }
 
+.admin-menu :deep(.el-menu-item-group + .el-menu-item-group) {
+  margin-top: 4px;
+}
+
+/* 菜单项：圆角胶囊，选中 = 淡蓝底 + 蓝字（去掉硬左边条） */
 .admin-menu :deep(.el-menu-item) {
-  height: 34px;
-  line-height: 34px;
-  margin: 0;
-  border-radius: 0;
-  border-left: 3px solid transparent;
+  height: 36px;
+  line-height: 36px;
+  margin: 1px 8px;
+  border-radius: 8px;
+  border-left: none;
   font-size: 13px;
-  color: var(--el-text-color-regular);
-  padding-left: 11px !important;
+  color: var(--el-text-color-secondary);
+  padding: 0 10px !important;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.admin-menu :deep(.el-menu-item .el-icon) {
+  opacity: 0.82;
+  transition: opacity 0.16s ease;
 }
 
 .admin-menu :deep(.el-menu-item:hover) {
   background-color: var(--el-fill-color);
+  color: var(--el-text-color-primary);
+}
+
+.admin-menu :deep(.el-menu-item:hover .el-icon) {
+  opacity: 1;
 }
 
 .admin-menu :deep(.el-menu-item.is-active) {
-  background-color: var(--el-color-primary-light-9);
-  border-left-color: var(--el-color-primary);
+  background-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
   color: var(--el-color-primary);
   font-weight: 600;
+}
+
+.admin-menu :deep(.el-menu-item.is-active .el-icon) {
+  opacity: 1;
 }
 
 /* 折叠态：只留图标 */
@@ -774,9 +791,9 @@ const handleSwitchTab = (tabName: any) => {
   justify-content: center;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background-color: transparent;
-  color: var(--el-text-color-regular);
+  color: var(--el-text-color-secondary);
   font-size: 16px;
   cursor: pointer;
   transition: background-color 0.2s, color 0.2s;
@@ -892,13 +909,7 @@ const handleSwitchTab = (tabName: any) => {
 }
 
 /*
-  非当前面板：留在 DOM（数据保持最新、切回来不用重新加载），但不占版面。
-  这里以前是「挪到屏幕外 + visibility: hidden」，真机上会踩两个坑：
-  1. 比当前面板高的面板照样撑大文档滚动区，页面能往下滑出一大段空白；
-  2. 移动端浏览器对屏幕外的隐藏层经常不重绘，切回来后整块内容（图表、表格）
-     要等用户点一下才刷出来 —— 也就是「看着没加载完整」。
-  改成 display: none：同样留在 DOM、数据照旧，但不参与排版、也不产生隐藏层，
-  切回来时浏览器会重新布局 + 重绘。
+  非当前面板：留在 DOM（数据保持最新、切回来不用重新加载），但不占版面、不产生隐藏层。
 */
 .admin-pane.is-parked {
   display: none;

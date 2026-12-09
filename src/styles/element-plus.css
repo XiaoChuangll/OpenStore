@@ -243,9 +243,31 @@ html .el-button.is-link:has(> span):not(:has(> span > .el-icon)):not(.is-disable
 
 /* ---------- 卡片 / 弹窗 / 表格 ---------- */
 
+/* ===================== 统一卡片皮肤（全站 el-card） ===================== */
 html .el-card {
-  border-radius: 12px;
+  border-radius: 16px;
   border-color: var(--el-border-color-lighter);
+  background-color: var(--el-bg-color);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+/* 悬停阴影卡片：轻微上浮 + 柔和投影 */
+html .el-card.is-hover-shadow:hover {
+  border-color: var(--el-border-color);
+  box-shadow: var(--card-shadow-hover);
+}
+
+html .el-card__header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+/* 卡片头部标题统一字重 / 字距（覆盖各组件里 scoped 的 .card-title） */
+html .el-card__header .card-title,
+html .el-card__header h2,
+html .el-card__header h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 html .el-dialog {

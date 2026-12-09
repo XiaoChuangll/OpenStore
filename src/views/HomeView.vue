@@ -64,6 +64,7 @@
         </div>
       </div>
       <ActiveIncidents />
+
       <!-- 用 v-show：只切换显隐，组件不重建，切回来复用数据、不重复请求 -->
       <el-row v-show="homeTab === 'system' && siteCards.length > 0" :gutter="20" class="site-cards-row">
         <el-col
@@ -644,8 +645,6 @@ onUnmounted(() => {
 .home-view :deep(.chart-card) {
   border-radius: 16px !important;
   overflow: hidden;
-  /* 调整阴影：垂直方向偏移，负扩散半径减少左右两侧阴影 */
-  box-shadow: 0 8px 12px -4px rgba(0, 0, 0, 0.08) !important;
 }
 
 .site-cards-row {

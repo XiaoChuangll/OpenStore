@@ -306,9 +306,9 @@ const importMonitors = async () => {
   color: var(--el-color-primary);
   text-decoration: none;
 }
-.text-gray { color: #909399; }
-.text-success { color: #67c23a; }
-.text-warning { color: #e6a23c; }
+.text-gray { color: var(--el-text-color-secondary); }
+.text-success { color: var(--el-color-success); }
+.text-warning { color: var(--el-color-warning); }
 .text-danger { color: #f56c6c; }
 .action-cell {
   display: flex;

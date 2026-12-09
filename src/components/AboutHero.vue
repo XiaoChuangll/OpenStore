@@ -8,13 +8,7 @@
           :viewBox="`0 0 ${totalCols} ${gridRows}`"
           preserveAspectRatio="none"
         >
-          <!--
-            底纹和绿格必须落在同一套坐标里。
-            以前底纹是「CSS mask 平铺 public/hero-grid.svg」，绿格是「另一个 SVG 按 viewBox 拉伸」——
-            两条路径各自做子像素取整，在 DPR 不是 1 的设备上格子原点会对不上，
-            绿块就跑到格子外面去了。现在底纹改成同一个 SVG 里的 <pattern>，
-            单位就是 viewBox 的格，和绿格共享同一个变换，任何设备都对得齐。
-          -->
+          <!-- 底纹和绿格用同一套坐标（同一个 SVG 里的 <pattern>），保证格子对齐。 -->
           <defs>
             <pattern id="hero-grid-cell" width="1" height="1" patternUnits="userSpaceOnUse">
               <rect

@@ -1030,8 +1030,7 @@ watch(
 
 .shot-thumb:hover {
   border-color: var(--el-color-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .shot-thumb:focus-visible {

@@ -455,7 +455,7 @@ const pageActive = useActiveScope(startStream, stopStream);
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
+  box-shadow: var(--el-box-shadow-light);
   margin-bottom: 12px;
   text-align: left;
   display: flex;
@@ -466,7 +466,7 @@ const pageActive = useActiveScope(startStream, stopStream);
 
 .stat-label {
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   margin-bottom: 0; /* Remove bottom margin */
   padding-left: 12px;
   width: auto; /* Auto width */

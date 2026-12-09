@@ -122,11 +122,7 @@ const renderChart = () => {
 
     chart.setOption(
       {
-        /*
-         * 分类「横着并排」摆在横轴上（竖柱状图），和站内其它榜单图表同一套：
-         * 固定高度 + 旋转 45° 的分类名 + 底部数据缩放条。
-         * 之前是每个分类占一行竖着堆下去，20 条就把卡片撑到 576px 高。
-         */
+        /* 分类并排摆在横轴上（竖柱状图），固定高度 + 旋转标签 + 底部缩放条。 */
         grid: { left: '3%', right: '4%', top: '12%', bottom: '15%', containLabel: true },
         tooltip: {
           trigger: 'axis',

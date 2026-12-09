@@ -112,17 +112,16 @@ const formatCount = (count: number | string) => {
   display: flex;
   flex-direction: column;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
-  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  padding: 14px;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
 .mobile-app-card:hover {
-  border-color: var(--el-color-primary-light-5);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  transform: translateY(-2px);
+  border-color: var(--el-border-color);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .mobile-card-top {

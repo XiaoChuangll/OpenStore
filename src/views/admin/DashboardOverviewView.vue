@@ -128,6 +128,14 @@ import VisitorInsightsCard from '../../components/VisitorInsightsCard.vue';
 import PerfCheckCard from '../../components/PerfCheckCard.vue';
 import AnimatedNumber from '../../components/AnimatedNumber.vue';
 import { onWS } from '../../services/ws';
+import { cssVar } from '../../utils/chart-theme';
+
+/** 取主题主色并转成带透明度的 rgba（ECharts 不认 CSS 变量） */
+const primaryRgba = (alpha: number) => {
+  const hex = cssVar('--el-color-primary', '#0a59f7').replace('#', '');
+  const n = parseInt(hex, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+};
 
 defineProps<{ embedded?: boolean }>();
 defineEmits(['switch-tab']);
@@ -231,11 +239,11 @@ const initChart = async () => {
           data: counts,
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(64,158,255,0.5)' },
-              { offset: 1, color: 'rgba(64,158,255,0.1)' }
+              { offset: 0, color: primaryRgba(0.5) },
+              { offset: 1, color: primaryRgba(0.1) }
             ])
           },
-          itemStyle: { color: '#409EFF' }
+          itemStyle: { color: cssVar('--el-color-primary', '#0a59f7') }
         },
         {
           name: '独立IP',

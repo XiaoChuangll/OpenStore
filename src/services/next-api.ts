@@ -375,3 +375,42 @@ export const getAppDetail = async (id: string) => {
 };
 
 export default hmApi;
+
+/* ===== 新增榜单：口碑榜 / 评分榜（第三方 API） ===== */
+
+export interface ReputationRankItem {
+  app_id: string;
+  name: string;
+  pkg_name: string;
+  developer_name: string;
+  kind_name: string;
+  tag_name?: string | null;
+  icon_url: string;
+  rating: number;
+  weighted_score: number;
+  sample_count: number;
+  positive_sample_count: number;
+}
+
+export interface RatingRankItem {
+  app_id: string;
+  name: string;
+  pkg_name: string;
+  developer_name: string;
+  icon_url: string;
+  average_rating: string;
+  download_count: number;
+  total_star_rating_count: number;
+}
+
+/** 口碑榜：按加权口碑评分排序，data.items 是应用列表 */
+export const getReputationRanking = async (params: { limit?: number } = {}) => {
+  const res = await hmApi.get<any>('/rankings/reputation', { limit: params.limit ?? 50 });
+  return (res?.data?.items || []) as ReputationRankItem[];
+};
+
+/** 评分榜：按评分排序，data 是应用列表 */
+export const getRatingRanking = async (params: { limit?: number } = {}) => {
+  const res = await hmApi.get<any>('/rankings/ratings', { limit: params.limit ?? 50 });
+  return (res?.data || []) as RatingRankItem[];
+};

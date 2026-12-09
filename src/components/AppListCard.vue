@@ -414,9 +414,14 @@ onUnmounted(() => {
   opacity: 0;
 }
 
+/* 折叠动画需要在 0fr 时裁剪内容；用 clip + clip-margin 让展开时卡片阴影不被剪掉 */
 .list-body {
   min-height: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 24px;
+}
+.collapsible-wrapper.is-collapsed .list-body {
+  overflow-clip-margin: 0;
 }
 /* ===== 搜索区：折叠时露出的就是这一块 ===== */
 .search-panel {
@@ -666,11 +671,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  padding: 14px;
   cursor: pointer;
-  transition: all 0.3s;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+.mobile-app-card:hover {
+  border-color: var(--el-border-color);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .mobile-card-top {

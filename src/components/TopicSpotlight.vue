@@ -812,7 +812,7 @@ onUnmounted(stopSchedule);
 
 .spotlight-card:hover {
   border-color: var(--el-color-primary);
-  box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.55);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .spotlight-card:focus-visible {

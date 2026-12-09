@@ -1,10 +1,5 @@
 /**
  * 音乐资源地址处理：优先让浏览器直连 CDN，避免音频流量全压在服务器上。
- *
- * 背景：网易云接口返回的播放地址常常是 http://，而线上页面是 https://，
- * 浏览器会把 http 子资源当成混合内容直接拦掉，所以以前只能一律走 /api/music-proxy 中转。
- * 实测同一个 CDN 主机支持 https（206 + Access-Control-Allow-Origin: *，且不校验 Referer），
- * 因此可以先把地址升级成 https 交给浏览器直连，只有升级后仍不可用时才回退到代理。
  */
 
 const detectHttpsPage = () =>

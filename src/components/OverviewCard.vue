@@ -2,58 +2,50 @@
   <el-card class="overview-card" shadow="hover" v-loading="loading">
     <template #header>
       <div class="card-header">
-        <span>市场概览</span>
-        <span class="installation-volume" v-if="marketInfo.app_count?.max_download_count">
-          鸿蒙装机量: <AnimatedNumber :value="marketInfo.app_count.max_download_count" />
-        </span>
+        <div class="header-left">
+          <span class="card-title">市场概览</span>
+          <span class="card-desc">HarmonyOS 生态数据</span>
+        </div>
+        <div v-if="marketInfo.app_count?.max_download_count" class="volume-badge">
+          <span class="volume-dot"></span>
+          <span class="volume-label">鸿蒙装机量</span>
+          <strong class="volume-value">
+            <AnimatedNumber :value="marketInfo.app_count.max_download_count" />
+          </strong>
+        </div>
       </div>
     </template>
-    <el-row :gutter="20">
-      <el-col :span="6" :xs="12">
-        <div class="stat-item">
-          <div class="stat-label">应用总数量</div>
-          <div class="stat-value">
-            <el-skeleton-item v-if="loading" variant="text" style="width: 84px; height: 36px" />
-            <el-tag v-else effect="dark" round size="large" class="stat-tag">
-              <AnimatedNumber :value="marketInfo.app_count?.total || 0" />
-            </el-tag>
-          </div>
+
+    <div class="stat-grid">
+      <div class="stat-cell stat-cell--primary">
+        <span class="stat-label"><i class="stat-dot"></i>应用总数量</span>
+        <div class="stat-value">
+          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <AnimatedNumber v-else :value="marketInfo.app_count?.total || 0" />
         </div>
-      </el-col>
-      <el-col :span="6" :xs="12">
-        <div class="stat-item">
-          <div class="stat-label">元服务总数</div>
-          <div class="stat-value">
-            <el-skeleton-item v-if="loading" variant="text" style="width: 84px; height: 36px" />
-            <el-tag v-else effect="dark" round type="success" size="large" class="stat-tag">
-              <AnimatedNumber :value="marketInfo.app_count?.atomic_services || 0" />
-            </el-tag>
-          </div>
+      </div>
+      <div class="stat-cell stat-cell--success">
+        <span class="stat-label"><i class="stat-dot"></i>元服务总数</span>
+        <div class="stat-value">
+          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <AnimatedNumber v-else :value="marketInfo.app_count?.atomic_services || 0" />
         </div>
-      </el-col>
-      <el-col :span="6" :xs="12">
-        <div class="stat-item">
-          <div class="stat-label">开发者总数</div>
-          <div class="stat-value">
-            <el-skeleton-item v-if="loading" variant="text" style="width: 84px; height: 36px" />
-            <el-tag v-else effect="dark" round type="warning" size="large" class="stat-tag">
-              <AnimatedNumber :value="marketInfo.developer_count || 0" />
-            </el-tag>
-          </div>
+      </div>
+      <div class="stat-cell stat-cell--warning">
+        <span class="stat-label"><i class="stat-dot"></i>开发者总数</span>
+        <div class="stat-value">
+          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <AnimatedNumber v-else :value="marketInfo.developer_count || 0" />
         </div>
-      </el-col>
-      <el-col :span="6" :xs="12">
-        <div class="stat-item">
-          <div class="stat-label">专题总数量</div>
-          <div class="stat-value">
-            <el-skeleton-item v-if="loading" variant="text" style="width: 84px; height: 36px" />
-            <el-tag v-else effect="dark" round type="danger" size="large" class="stat-tag">
-              <AnimatedNumber :value="marketInfo.substance_count || 0" />
-            </el-tag>
-          </div>
+      </div>
+      <div class="stat-cell stat-cell--danger">
+        <span class="stat-label"><i class="stat-dot"></i>专题总数量</span>
+        <div class="stat-value">
+          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <AnimatedNumber v-else :value="marketInfo.substance_count || 0" />
         </div>
-      </el-col>
-    </el-row>
+      </div>
+    </div>
   </el-card>
 </template>
 
@@ -102,143 +94,153 @@ onMounted(() => {
 .overview-card {
   margin-bottom: 20px;
 }
+
+/* —— 头部：标题 + 装机量高亮胶囊 —— */
+.overview-card :deep(.el-card__header) {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
 .card-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
-.installation-volume {
-  font-size: 14px;
-  color: #409EFF;
-  font-weight: bold;
-}
-.stat-item {
-  text-align: center;
-}
-.stat-label {
-  font-size: 14px;
-  color: #909399;
-  margin-bottom: 8px;
-}
-.stat-value {
+
+.header-left {
   display: flex;
-  justify-content: center;
-}
-.stat-tag {
-  font-size: 20px;
-  font-weight: bold;
-  height: 36px;
-  padding: 0 20px;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
 }
 
-/* 四色实心胶囊 → 中性底 + 语义色数字：降低饱和度，更贴近国际化产品观感 */
-.stat-item :deep(.el-tag) {
-  background-color: var(--el-fill-color-light) !important;
-  border: 1px solid var(--el-border-color-lighter) !important;
-  border-radius: 10px;
+.card-title {
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  box-shadow: none;
+  color: var(--el-text-color-primary);
 }
 
-.stat-item :deep(.el-tag.el-tag--primary) {
-  color: var(--el-color-primary) !important;
+.card-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
-.stat-item :deep(.el-tag.el-tag--success) {
-  color: var(--el-color-success) !important;
+.volume-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 30%, var(--el-border-color));
+  background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
-.stat-item :deep(.el-tag.el-tag--warning) {
-  color: var(--el-color-warning) !important;
+.volume-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  flex: none;
 }
 
-.stat-item :deep(.el-tag.el-tag--danger) {
-  color: var(--el-color-danger) !important;
+.volume-label {
+  color: var(--el-text-color-secondary);
+}
+
+.volume-value {
+  color: var(--el-color-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 数据网格：大字号 + 竖向发丝分隔线 —— */
+.overview-card :deep(.el-card__body) {
+  padding: 0;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat-cell {
+  padding: 18px 20px;
+  border-left: 1px solid var(--el-border-color-lighter);
+  min-width: 0;
+}
+
+.stat-cell:first-child {
+  border-left: 0;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.stat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  flex: none;
+}
+
+.stat-cell--success .stat-dot {
+  background: var(--el-color-success);
+}
+
+.stat-cell--warning .stat-dot {
+  background: var(--el-color-warning);
+}
+
+.stat-cell--danger .stat-dot {
+  background: var(--el-color-danger);
+}
+
+.stat-value {
+  margin-top: 8px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.6px;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 768px) {
-  .stat-item {
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.05);
-    margin-bottom: 12px;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stat-label {
-    padding-left: 12px;
-    width: 100%;
-    text-align: left;
-    /* 与上方「系统状态监控」里的卡片保持一致：标签 12px + 下方留 8px */
-    font-size: 12px;
-    margin-bottom: 8px;
+  .stat-cell {
+    padding: 14px 16px;
+    border-left: 0;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .stat-cell:nth-child(1),
+  .stat-cell:nth-child(2) {
+    border-top: 0;
+  }
+
+  .stat-cell:nth-child(even) {
+    border-left: 1px solid var(--el-border-color-lighter);
   }
 
   .stat-value {
-    width: 100%;
-    display: block;
-    text-align: left;
+    font-size: 22px;
   }
 
-  .stat-item :deep(.el-tag) {
-    background-color: transparent !important;
-    border: none !important;
-    padding: 0 0 0 12px !important;
-    height: auto !important;
-    line-height: 1.2 !important;
-    /* 数值字号/字重也照「距下次同步时间」那套：16px + 600 */
-    font-size: 16px !important;
-    font-weight: 600 !important;
-    color: var(--el-text-color-primary) !important;
-    display: block !important;
-    position: relative;
-  }
-
-  /* 数值统一用主题文字色，语义色只留给左边那条竖线 */
-  .stat-item :deep(.el-tag.el-tag--primary),
-  .stat-item :deep(.el-tag.el-tag--success),
-  .stat-item :deep(.el-tag.el-tag--warning),
-  .stat-item :deep(.el-tag.el-tag--danger) {
-    color: var(--el-text-color-primary) !important;
-  }
-
-  /* 移动端数值是纯文字（约 19px 高），骨架跟着收，避免数据到达时高度跳动 */
-  .overview-card :deep(.el-skeleton-item) {
-    width: 60px !important;
-    height: 19px !important;
-  }
-
-  .stat-item :deep(.el-tag)::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 4px;
-    bottom: 4px;
-    width: 4px;
-    border-radius: 2px;
-  }
-
-  .stat-item :deep(.el-tag--dark):not(.el-tag--success):not(.el-tag--warning):not(.el-tag--danger)::before,
-  .stat-item :deep(.el-tag--primary)::before {
-    background-color: var(--el-color-primary);
-  }
-
-  .stat-item :deep(.el-tag--success)::before {
-    background-color: var(--el-color-success);
-  }
-
-  .stat-item :deep(.el-tag--warning)::before {
-    background-color: var(--el-color-warning);
-  }
-
-  .stat-item :deep(.el-tag--danger)::before {
-    background-color: var(--el-color-danger);
+  .card-desc {
+    display: none;
   }
 }
 </style>

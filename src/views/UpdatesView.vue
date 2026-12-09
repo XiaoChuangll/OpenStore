@@ -559,12 +559,7 @@ const toUtc8DateStr = (date: Date) =>
   `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 
 /**
- * 「上新」筛选的真实总数。
- *
- * 以前分组标题上的数量是"已加载条数"：第一页只拉了 50 条，标题就写 50 个，
- * 必须一直点下一页、把这一周的数据全load进来，数字才慢慢涨到真实值（用户反馈的问题）。
- * 这里直接问接口要 total —— 上游的 date_from / date_to 过滤的正是 listed_at（上新时间），
- * 和我们前台用来分组的字段一致，所以一次请求就能拿到准确条数。
+ * 「上新」筛选的真实总数：直接问接口要 total，不用「已加载条数」冒充总数。
  */
 const fetchNewFilterTotal = async (): Promise<number | null> => {
   try {

@@ -294,15 +294,14 @@ watch([categoryFilter, tagFilter], fetchList);
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
-  transition: all 0.3s ease;
+  transition: all 0.22s ease;
   cursor: pointer;
   display: flex;
   flex-direction: column;
 }
 
 .blog-post-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--card-shadow-hover);
   border-color: var(--el-color-primary-light-8);
 }
 

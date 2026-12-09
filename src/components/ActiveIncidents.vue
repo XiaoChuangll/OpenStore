@@ -170,10 +170,10 @@ onMounted(() => {
   animation: sk-pulse 1.4s ease-in-out infinite;
 }
 
-.sk-icon { width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; }
+.sk-icon { width: 34px; height: 34px; border-radius: 10px; flex: 0 0 auto; }
 .sk-title { width: 132px; height: 15px; }
 .sk-pill { width: 74px; height: 20px; border-radius: 999px; }
-.sk-body { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 12px; }
+.sk-body { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; }
 .sk-line { width: 100%; height: 13px; }
 .sk-line.is-short { width: 46%; }
 .sk-meta { width: 210px; height: 11px; }
@@ -183,25 +183,25 @@ onMounted(() => {
   50% { opacity: 0.55; }
 }
 
-/* ---------- 卡片外观 ---------- */
+/* ---------- 卡片外壳：头 / 身 / 尾三段，发丝分隔 ---------- */
 
 .incident-card {
   --tone-color: var(--el-color-danger);
   --tone-bg: var(--el-color-danger-light-9);
 
   position: relative;
-  padding: 16px 20px 14px;
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
   /* 与探索页其它卡片统一为 16px 圆角 */
   border-radius: 16px;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--tone-color) 7%, var(--el-bg-color)) 0%,
-      var(--el-bg-color) 58%
-    );
+  background: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.incident-card:hover {
+  border-color: var(--el-border-color);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .tone-danger { --tone-color: var(--el-color-danger); --tone-bg: var(--el-color-danger-light-9); }
@@ -216,6 +216,13 @@ onMounted(() => {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--tone-color) 6%, var(--el-bg-color)) 0%,
+    var(--el-bg-color) 100%
+  );
 }
 
 .type-icon {
@@ -223,19 +230,19 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border: 1px solid color-mix(in srgb, var(--tone-color) 26%, transparent);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--tone-bg);
   color: var(--tone-color);
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .head-main {
   flex: 1;
   min-width: 0;
-  min-height: 30px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -245,7 +252,7 @@ onMounted(() => {
 
 .incident-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -291,9 +298,7 @@ onMounted(() => {
 /* ---------- 正文 ---------- */
 
 .incident-body {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--el-border-color-lighter);
+  padding: 16px 20px;
 }
 
 /* ---------- 底部时间 ---------- */
@@ -305,10 +310,12 @@ onMounted(() => {
   /* 两个时间左右分放：开始时间靠左、更新于靠右 */
   justify-content: space-between;
   gap: 4px 12px;
-  margin-top: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--el-border-color-lighter);
   font-size: 12px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
+  background: color-mix(in srgb, var(--el-fill-color-lighter) 55%, var(--el-bg-color));
 }
 
 .meta-item {
@@ -320,27 +327,24 @@ onMounted(() => {
 /* 左右分放之后不需要分隔圆点（三个时间时也不会挤在一起） */
 
 @media (max-width: 640px) {
-  .incident-card {
+  .incident-head {
     padding: 14px 16px 12px;
   }
 
-  .head-main {
-    align-items: flex-start;
+  .incident-body {
+    padding: 14px 16px;
   }
 
   .incident-foot {
     /* 手机上也保持「开始 …  更新于 …」左右分放，窄到放不下才自动换行 */
+    padding: 11px 16px;
     gap: 2px 8px;
     /* 小屏再把字缩一点，375 这种宽度两个时间才放得下一行 */
     font-size: 11.5px;
   }
 
-  .meta-item + .meta-item {
-    margin-left: 0;
-  }
-
-  .meta-item + .meta-item::before {
-    display: none;
+  .head-main {
+    align-items: flex-start;
   }
 }
 
@@ -403,10 +407,7 @@ onMounted(() => {
   border-bottom-color: var(--el-color-primary);
 }
 
-/*
-  单独成段的链接：做成克制的胶囊，尾巴挂一枚圆形箭头。
-  以前是高饱和的蓝底蓝字按钮，在深色下很扎眼，也和卡片本身的语气不搭。
-*/
+/* 单独成段的链接：克制的胶囊样式 + 圆形箭头。 */
 :deep(.incident-body p > a:only-child) {
   display: inline-flex;
   align-items: center;

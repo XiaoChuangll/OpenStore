@@ -548,11 +548,7 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  /*
-    标题和条数下拉必须在同一行（以前用 display:contents 拆开，
-    下拉会被单独挤到第二行，看起来就是"筛选框被换行了"）。
-    放不下时整组换行，而不是把下拉和图标题拆散。
-  */
+  /* 窄屏下标题和条数下拉保持同一行，放不下时整组换行。 */
   .card-header {
     height: auto;
     row-gap: 8px;

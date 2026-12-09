@@ -124,6 +124,12 @@ const router = createRouter({
       meta: { title: '系统状态', description: '监控系统核心服务与接口状态。' }
     },
     {
+      path: '/invite-test',
+      name: 'invite-test',
+      component: () => import('../views/InviteTestView.vue'),
+      meta: { title: '邀测', description: '浏览可参与的鸿蒙应用邀测任务，一键前往测试。' }
+    },
+    {
       path: '/rank/history',
       name: 'history-rank',
       component: HistoryRankView,
@@ -133,13 +139,25 @@ const router = createRouter({
       path: '/rank/non-huawei',
       name: 'non-huawei-rank',
       component: NonHuaweiRankView,
-      meta: { title: '第三方应用榜', description: '探索非华为设备上的热门应用。' }
+      meta: { title: '第三方', description: '探索非华为设备上的热门应用。' }
     },
     {
       path: '/rank/category',
       name: 'category-rank',
       component: CategoryRankView,
       meta: { title: '分类榜', description: '按应用分类查看下载量增长，找出正在上涨的赛道。' }
+    },
+    {
+      path: '/rank/rating',
+      name: 'rating-rank',
+      component: () => import('../views/RatingRankView.vue'),
+      meta: { title: '评分榜', description: '查看应用评分排行榜，发现口碑最好的应用。' }
+    },
+    {
+      path: '/rank/reputation',
+      name: 'reputation-rank',
+      component: () => import('../views/ReputationRankView.vue'),
+      meta: { title: '口碑榜', description: '按加权口碑评分排序，样本越多权重越高。' }
     },
     {
       path: '/articles',

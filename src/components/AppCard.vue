@@ -132,22 +132,22 @@ const handleClick = () => {
 <style scoped>
 .app-card {
   background: var(--el-bg-color);
-  border-radius: 12px;
-  padding: 12px;
+  border-radius: 16px;
+  padding: 14px;
   /* 内边距和边框计入高度：否则在网格里会被撑出行高、把行间距吃掉 */
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
   align-items: center;
   text-align: left;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   border: 1px solid var(--el-border-color-lighter);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
 }
 
 .app-card:hover {
-  background: var(--el-fill-color-light);
-  border-color: var(--el-border-color-light);
+  border-color: var(--el-border-color);
+  box-shadow: var(--card-shadow-hover);
 }
 
 .app-icon-wrapper {
@@ -155,7 +155,7 @@ const handleClick = () => {
   margin-right: 12px;
   width: 56px;
   height: 56px;
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
   background: transparent;
   flex-shrink: 0;
