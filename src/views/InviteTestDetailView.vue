@@ -302,7 +302,7 @@ const fetchDetail = async () => {
     if (appName) {
       layoutStore.setPageInfo(appName, true, () => goBackOrHome(router, '/invite-test'));
       setPageShareMeta({
-        title: `${appName} 邀测`,
+        title: appName,
         description: summary.value?.app_desc || summary.value?.test_desc || '',
         image: summary.value?.app_icon || '',
       });
