@@ -50,6 +50,7 @@ const {
   fetchTrackShareCard,
   fetchTopicShareCard,
   fetchAppShareCard,
+  fetchInviteShareCard,
   readShareShell,
   applyShareCardToHtml,
   applyCanonicalToHtml
@@ -362,6 +363,7 @@ app.use(async (req, res, next) => {
   // 旧版应用卡片路由 /app/:id，内容与应用详情页同源
   const appCardMatch = /^\/app\/([^/]+)$/.exec(cleanPath);
   const topicMatch = /^\/topics\/([^/]+)$/.exec(cleanPath);
+  const inviteMatch = /^\/invite-test\/([^/]+)$/.exec(cleanPath);
   const isAppDashboard = cleanPath === '/dashboard';
   const pageMeta = PAGE_SHARE_META[cleanPath];
 
@@ -373,6 +375,7 @@ app.use(async (req, res, next) => {
         ? String(req.query.app_id || '')
         : '';
   const topicId = topicMatch ? decodeURIComponent(topicMatch[1]) : '';
+  const inviteTaskId = inviteMatch ? decodeURIComponent(inviteMatch[1]) : '';
   // 正在播放 / 音乐页：地址上带 ?track=<歌曲 id> 时，分享卡片用这首歌
   const trackId =
     cleanPath === '/player' || cleanPath === '/music' ? String(req.query.track || '').trim() : '';
@@ -381,7 +384,7 @@ app.use(async (req, res, next) => {
   const musicSection =
     cleanPath === '/music' && MUSIC_SECTION_TITLES[requestedView] ? requestedView : '';
 
-  if (!appId && !appCardMatch && !topicId && !trackId && !pageMeta) return next();
+  if (!appId && !appCardMatch && !topicId && !trackId && !inviteTaskId && !pageMeta) return next();
 
   const shell = await readShareShell();
   if (!shell) return next();
@@ -421,6 +424,13 @@ app.use(async (req, res, next) => {
     card = topicCard || {
       title: `专题详情 - ${SITE_NAME}`,
       description: '跟随专题逛鸿蒙生态，发现值得一试的应用。',
+      image: SITE_LOGO_URL
+    };
+  } else if (inviteTaskId) {
+    const inviteCard = isCrawler ? await fetchInviteShareCard(inviteTaskId) : null;
+    card = inviteCard || {
+      title: `邀测详情 - ${SITE_NAME}`,
+      description: '查看鸿蒙应用邀测任务的完整信息、版本历史与测试入口。',
       image: SITE_LOGO_URL
     };
   } else {

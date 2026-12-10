@@ -130,6 +130,12 @@ const router = createRouter({
       meta: { title: '邀测', description: '浏览可参与的鸿蒙应用邀测任务，一键前往测试。' }
     },
     {
+      path: '/invite-test/:taskId',
+      name: 'invite-test-detail',
+      component: () => import('../views/InviteTestDetailView.vue'),
+      meta: { title: '邀测详情', description: '查看当前邀测任务的完整信息、版本历史与测试入口。' }
+    },
+    {
       path: '/rank/history',
       name: 'history-rank',
       component: HistoryRankView,

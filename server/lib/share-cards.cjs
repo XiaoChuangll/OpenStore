@@ -50,6 +50,7 @@ const PAGE_SHARE_META = {
   '/rank/non-huawei': { title: '非华为榜', description: '探索非华为设备上的热门应用。' },
   '/app-cards': { title: '应用列表', description: '应用卡片列表。' },
   '/system-status': { title: '系统状态', description: '监控系统核心服务与接口状态。' },
+  '/invite-test': { title: '邀测', description: '浏览可参与的鸿蒙应用邀测任务，一键前往测试。' },
   '/submit': { title: '投稿', description: '提交鸿蒙应用或专题到 OpenStore。' },
   '/about': { title: '关于', description: '了解 OpenStore 的开发背景、技术栈和团队信息。' }
 };
@@ -307,6 +308,36 @@ const fetchTopicShareCard = async (topicId) => {
   return card;
 };
 
+/** 邀测详情：标题是应用名 + 邀测，副标题是应用简介，图是应用图标 */
+const fetchInviteShareCard = async (taskId) => {
+  if (!taskId) return null;
+  const key = `invite:${taskId}`;
+  const cached = readShareCardCache(key);
+  if (cached !== undefined) return cached;
+
+  let card = null;
+  try {
+    const data = await fetchUpstreamJson(
+      `${SHARE_UPSTREAM_BASE}/api/v0/miaomiao/invite-records/${encodeURIComponent(taskId)}`
+    );
+    const payload = data && data.data ? data.data : data;
+    const info = payload && payload.summary ? payload.summary : {};
+    if (info.app_name) {
+      const desc = info.app_desc || info.test_desc || '';
+      card = {
+        title: `${info.app_name} 邀测`,
+        docTitle: `${SITE_NAME} | ${info.app_name} 邀测`,
+        description: clampShareText(desc),
+        image: absoluteSiteAsset(preferPngForShare(info.app_icon || '')) || SITE_LOGO_URL
+      };
+    }
+  } catch (error) {
+    console.warn('[share-card] 邀测信息查询失败：', taskId, error.message);
+  }
+  writeShareCardCache(key, card);
+  return card;
+};
+
 // dist/index.html 读一次缓存 60s，部署换包后最多 1 分钟生效
 let shareShellCache = { html: '', at: 0 };
 const readShareShell = () =>
@@ -395,4 +426,4 @@ const applyCanonicalToHtml = (html, url) => {
   return html.replace('</head>', `${tag}\n</head>`);
 };
 
-module.exports = { SITE_ORIGIN, SITE_LOGO_URL, SITE_NAME, SITE_DEFAULT_DESCRIPTION, PAGE_SHARE_META, CRAWLER_UA_RE, absoluteSiteAsset, MUSIC_SECTION_TITLES, musicHomeShareCard, fetchMusicSectionShareCard, fetchTrackShareCard, fetchTopicShareCard, fetchAppShareCard, readShareShell, applyShareCardToHtml, applyCanonicalToHtml };
+module.exports = { SITE_ORIGIN, SITE_LOGO_URL, SITE_NAME, SITE_DEFAULT_DESCRIPTION, PAGE_SHARE_META, CRAWLER_UA_RE, absoluteSiteAsset, MUSIC_SECTION_TITLES, musicHomeShareCard, fetchMusicSectionShareCard, fetchTrackShareCard, fetchTopicShareCard, fetchAppShareCard, fetchInviteShareCard, readShareShell, applyShareCardToHtml, applyCanonicalToHtml };

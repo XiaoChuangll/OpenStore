@@ -49,24 +49,48 @@
       </div>
 
       <div v-loading="loading" class="rec-list">
-        <article v-for="r in records" :key="r.app_id" class="rec">
-          <img v-if="r.app_icon" :src="r.app_icon" class="rec-icon" alt="" loading="lazy" />
-          <div class="rec-main">
-            <div class="rec-name" :title="r.app_name">{{ r.app_name }}</div>
-            <div class="rec-meta">
-              <span class="meta-ver">{{ r.version_name ? 'v' + r.version_name : '—' }}</span>
-              <span class="meta-tasks">{{ r.task_count }} 个任务</span>
-              <span class="meta-time">{{ fmtDate(r.start_time) }} ~ {{ fmtDate(r.end_time) }}</span>
+        <div v-for="r in records" :key="r.app_id" class="rec-item">
+          <article
+            class="rec"
+            :class="{ 'is-open': expanded === r.app_id }"
+            @click="toggle(r.app_id)"
+          >
+            <img v-if="r.app_icon" :src="r.app_icon" class="rec-icon" alt="" loading="lazy" />
+            <div class="rec-main">
+              <div class="rec-name" :title="r.app_name">{{ r.app_name }}</div>
+              <div class="rec-meta">
+                <span class="meta-ver">{{ r.version_name ? 'v' + r.version_name : '—' }}</span>
+                <span class="meta-tasks">{{ r.task_count }} 个任务</span>
+              </div>
             </div>
-          </div>
-          <div class="rec-status">
-            <el-tag :type="statusInfo(r.status).type" size="small" effect="light">{{ statusInfo(r.status).label }}</el-tag>
-          </div>
-          <div class="rec-actions">
-            <el-button size="small" type="primary" :disabled="r.status !== 0" @click="openTest(r)">去测试</el-button>
-            <el-button size="small" text @click="openDetail(r)">详情</el-button>
-          </div>
-        </article>
+            <div class="rec-status">
+              <el-tag :type="statusInfo(r.status).type" size="small" effect="light">{{ statusInfo(r.status).label }}</el-tag>
+            </div>
+            <div class="rec-actions">
+              <el-button size="small" type="primary" :disabled="r.status !== 0" @click.stop="openTest(r)">去测试</el-button>
+              <el-icon class="rec-caret" :class="{ 'is-open': expanded === r.app_id }"><ArrowDown /></el-icon>
+            </div>
+          </article>
+
+          <el-collapse-transition>
+            <div v-if="expanded === r.app_id" class="rec-expand">
+              <div class="expand-title">尝鲜测试</div>
+              <div class="expand-links">
+                <a :href="joinUrl(r.task_id)" target="_blank" rel="noopener" class="expand-link" @click.stop>
+                  <span class="expand-name">AppTest 加入页</span>
+                  <span class="expand-url">{{ joinUrl(r.task_id) }}</span>
+                </a>
+                <a :href="wapUrl(r)" target="_blank" rel="noopener" class="expand-link" @click.stop>
+                  <span class="expand-name">邀测网页</span>
+                  <span class="expand-url">{{ wapUrl(r) }}</span>
+                </a>
+              </div>
+              <div class="expand-foot">
+                <el-button link type="primary" @click.stop="goDetail(r)">查看全部信息 →</el-button>
+              </div>
+            </div>
+          </el-collapse-transition>
+        </div>
 
         <el-empty v-if="!loading && !records.length" description="没有找到邀测任务" />
       </div>
@@ -77,53 +101,13 @@
         <el-button size="small" :disabled="page >= totalPages" @click="goPage(1)">下一页</el-button>
       </div>
     </el-card>
-
-    <!-- 详情弹窗（固定尺寸，内容区滚动，保证每个应用窗口一致） -->
-    <el-dialog v-model="detailVisible" width="min(560px, 94vw)" class="invite-detail-dialog" align-center>
-      <template #header>
-        <div v-if="detailRecord" class="detail-header">
-          <img v-if="detailRecord.app_icon" :src="detailRecord.app_icon" class="detail-icon" alt="" />
-          <div class="detail-header-main">
-            <div class="detail-name" :title="detailRecord.app_name">{{ detailRecord.app_name }}</div>
-            <div class="detail-sub">
-              <el-tag :type="statusInfo(detailRecord.status).type" size="small" effect="light">{{ statusInfo(detailRecord.status).label }}</el-tag>
-              <span v-if="detailRecord.version_name">v{{ detailRecord.version_name }}</span>
-            </div>
-          </div>
-        </div>
-      </template>
-
-      <div v-if="detailRecord" class="detail-body">
-        <section class="detail-block">
-          <div class="detail-block-title">任务列表</div>
-          <div v-if="detailRecord.tasks?.length" class="detail-tasks">
-            <div v-for="t in detailRecord.tasks" :key="t.task_id" class="detail-task">
-              <span class="task-ver">v{{ t.version_name }}</span>
-              <span class="task-date">{{ fmtDate(t.start_time) }} ~ {{ fmtDate(t.end_time) }}</span>
-              <el-tag :type="statusInfo(t.status).type" size="small">{{ statusInfo(t.status).label }}</el-tag>
-              <a v-if="t.status === 0" :href="joinUrl(t.task_id)" target="_blank" rel="noopener" class="task-go">去测试</a>
-            </div>
-          </div>
-          <p v-else class="detail-empty">暂无任务记录</p>
-        </section>
-        <section class="detail-block">
-          <div class="detail-block-title">测试说明</div>
-          <div class="detail-desc-scroll">
-            <p class="detail-desc">{{ detailRecord.test_desc || '暂无测试说明' }}</p>
-          </div>
-        </section>
-      </div>
-
-      <template #footer>
-        <el-button @click="detailVisible = false">关闭</el-button>
-        <el-button type="primary" :disabled="!detailRecord || detailRecord.status !== 0" @click="detailRecord && openTest(detailRecord)">前往测试</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ArrowDown } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
 
 defineOptions({ name: 'InviteTestView' });
@@ -150,6 +134,7 @@ interface InviteRecord {
   app_id: string;
   app_name: string;
   app_icon?: string;
+  app_oid?: string;
   test_desc?: string;
   version_name?: string;
   status: number;
@@ -168,8 +153,8 @@ const total = ref(0);
 const totalTasks = ref(0);
 const loading = ref(false);
 
-const detailVisible = ref(false);
-const detailRecord = ref<InviteRecord | null>(null);
+const router = useRouter();
+const expanded = ref('');
 
 const parseInput = ref('');
 const parseLoading = ref(false);
@@ -186,13 +171,6 @@ const statusInfo = (status: number) => {
     case -3: return { label: '设备不支持', type: 'warning' as const };
     default: return { label: '未知', type: 'info' as const };
   }
-};
-
-const fmtDate = (iso?: string) => {
-  if (!iso) return '--';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 const joinUrl = (taskId: string) => `https://appgallery.huawei.com/apptest/join/${taskId}`;
@@ -233,14 +211,24 @@ const goPage = (delta: number) => {
   fetchRecords();
 };
 
-const openDetail = (r: InviteRecord) => {
-  detailRecord.value = r;
-  detailVisible.value = true;
+const toggle = (appId: string) => {
+  expanded.value = expanded.value === appId ? '' : appId;
+};
+
+const goDetail = (r: InviteRecord) => {
+  router.push({ name: 'invite-test-detail', params: { taskId: r.task_id } });
+};
+
+/** 邀测网页（带 appoid 才能正确打开） */
+const wapUrl = (r: InviteRecord) => {
+  const base = `https://appgallery.huawei.com/link/invite-test-wap?taskId=${r.task_id}`;
+  return r.app_oid ? `${base}&appoid=${r.app_oid}` : base;
 };
 
 const openTest = (r: InviteRecord) => {
   if (r.status !== 0 || !r.task_id) return;
-  window.open(joinUrl(r.task_id), '_blank', 'noopener');
+  // 优先打开邀测网页；AppTest 加入页作为备选保留在展开区
+  window.open(wapUrl(r), '_blank', 'noopener');
 };
 
 const parseLink = async () => {
@@ -447,7 +435,15 @@ onMounted(fetchRecords);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
   background: var(--el-bg-color);
+  cursor: pointer;
   transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.rec.is-open {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-color: var(--el-border-color);
+  background: var(--el-fill-color-lighter);
 }
 
 .rec:hover {
@@ -479,9 +475,9 @@ onMounted(fetchRecords);
 
 .rec-meta {
   margin-top: 4px;
-  display: grid;
-  grid-template-columns: 84px 72px minmax(0, 1fr);
-  gap: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
   font-variant-numeric: tabular-nums;
@@ -489,8 +485,8 @@ onMounted(fetchRecords);
 
 .rec-meta > span {
   min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
@@ -523,117 +519,76 @@ onMounted(fetchRecords);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 详情弹窗（固定尺寸） ---------- */
-.detail-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.detail-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  object-fit: cover;
-  flex: none;
-}
-
-.detail-header-main {
-  min-width: 0;
-}
-
-.detail-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.detail-sub {
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-/* 任务列表按内容展示、不跟随滚动；只有测试说明过长时在自己的框里滚动 */
-.detail-body {
+/* ---------- 展开 · 尝鲜测试 ---------- */
+.rec-item {
   display: flex;
   flex-direction: column;
-  gap: 16px;
 }
 
-.detail-desc-scroll {
-  min-height: 88px;
-  max-height: 150px;
-  overflow-y: auto;
-  border-radius: 10px;
+.rec-caret {
+  margin-left: 2px;
+  color: var(--el-text-color-placeholder);
+  transition: transform 0.2s ease;
+}
+
+.rec-caret.is-open {
+  transform: rotate(180deg);
+}
+
+.rec-expand {
+  padding: 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
   background: var(--el-fill-color-lighter);
-  padding: 10px 12px;
 }
 
-.detail-block-title {
-  margin-bottom: 8px;
+.expand-title {
+  margin-bottom: 10px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--el-text-color-secondary);
 }
 
-.detail-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--el-text-color-secondary);
-  white-space: pre-wrap;
-  word-break: break-word;
+.expand-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
 }
 
-.detail-tasks {
+.expand-link {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.detail-task {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 3px;
+  padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  flex-wrap: wrap;
-}
-
-.task-ver {
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.task-date {
-  white-space: nowrap;
-}
-
-.task-go {
-  margin-left: auto;
-  color: var(--el-color-primary);
-  font-weight: 500;
+  background: var(--el-bg-color);
   text-decoration: none;
-  white-space: nowrap;
+  transition: border-color 0.16s ease;
 }
 
-.detail-empty {
-  margin: 0;
-  padding: 20px;
-  text-align: center;
+.expand-link:hover {
+  border-color: var(--el-color-primary);
+}
+
+.expand-name {
   font-size: 12.5px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.expand-url {
+  font-size: 11.5px;
   color: var(--el-text-color-placeholder);
+  word-break: break-all;
+  font-family: Consolas, monospace;
+}
+
+.expand-foot {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 @media (max-width: 640px) {
@@ -656,13 +611,6 @@ onMounted(fetchRecords);
   }
   .rec-actions {
     justify-self: end;
-  }
-  .rec-meta {
-    grid-template-columns: 84px 72px;
-    row-gap: 4px;
-  }
-  .rec-meta .meta-time {
-    grid-column: 1 / -1;
   }
 }
 </style>
