@@ -4,6 +4,7 @@
       <div class="card-header" @click="toggleCollapse">
         <span class="card-title">目标SDK分布</span>
         <div class="header-side">
+          <MaintenanceTag />
           <span v-if="topName" class="chip">最多 {{ topName }}</span>
           <el-icon class="collapse-icon" :class="{ 'is-collapsed': isCollapsed }">
             <ArrowDown />
@@ -65,10 +66,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue';
+import { computed, ref, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { ArrowDown } from '@element-plus/icons-vue';
 import * as echarts from 'echarts';
 import { hmApi } from '../services/hm-api';
+import MaintenanceTag from './MaintenanceTag.vue';
+import { isMaintenance } from '../services/upstream-status';
 import { buildSdkRows, type SdkRow } from '../utils/sdk-distribution';
 import { getTooltipLayer } from '../utils/chart-tooltip-layer';
 
@@ -186,12 +189,21 @@ const fetchData = async () => {
   try {
     const response = await hmApi.post<any>('/charts/target_sdk', null);
     initChart(Array.isArray(response.data) ? response.data : []);
+    loading.value = false;
   } catch (error) {
     console.error('Failed to fetch target SDK distribution:', error);
-  } finally {
-    loading.value = false;
+    // 维护中：保留骨架，不闪成「暂无数据」
+    if (!isMaintenance.value) loading.value = false;
   }
 };
+
+// 维护结束后自动重试，骨架一直保留到数据真正可用
+watch(isMaintenance, (on) => {
+  if (!on && !rows.value.length) {
+    loading.value = true;
+    void fetchData();
+  }
+});
 
 const handleResize = () => {
   chartInstance?.resize();
@@ -304,6 +316,19 @@ onUnmounted(() => {
 .skeleton-legend-row {
   width: 100% !important;
   height: 14px !important;
+}
+
+/* 卡片够宽时骨架也横排（环形图左、图例右），与真实图表位置一致 */
+@container (min-width: 430px) {
+  .skeleton-chart-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 18px;
+  }
+  .skeleton-legend {
+    flex: 1;
+    width: auto;
+  }
 }
 
 .donut-wrap {

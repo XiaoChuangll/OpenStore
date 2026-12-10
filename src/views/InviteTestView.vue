@@ -37,6 +37,7 @@
         <div class="panel-head-left">
           <span class="panel-title">邀测任务</span>
           <span class="panel-hint">共 {{ total }} 个应用 · {{ totalTasks }} 个任务</span>
+          <el-tag v-if="isMaintenance" type="warning" size="small" effect="light">维护中</el-tag>
         </div>
       </div>
 
@@ -48,13 +49,20 @@
         <el-button :loading="loading" @click="search">查询</el-button>
       </div>
 
-      <div v-loading="loading" class="rec-list">
-        <div v-for="r in records" :key="r.app_id" class="rec-item">
-          <article
-            class="rec"
-            :class="{ 'is-open': expanded === r.app_id }"
-            @click="toggle(r.app_id)"
-          >
+      <div class="rec-list">
+        <!-- 加载中：列表骨架（不再出现转圈） -->
+        <div v-if="loading && !records.length" class="rec-skeleton-list">
+          <div v-for="i in 8" :key="`sk-${i}`" class="rec-skeleton-row" aria-hidden="true">
+            <span class="rec-skeleton-icon"></span>
+            <span class="rec-skeleton-lines">
+              <span class="rec-skeleton-name"></span>
+              <span class="rec-skeleton-meta"></span>
+            </span>
+            <span class="rec-skeleton-tag"></span>
+          </div>
+        </div>
+        <template v-else>
+          <article v-for="r in records" :key="r.app_id" class="rec" @click="goDetail(r)">
             <img v-if="r.app_icon" :src="r.app_icon" class="rec-icon" alt="" loading="lazy" />
             <div class="rec-main">
               <div class="rec-name" :title="r.app_name">{{ r.app_name }}</div>
@@ -66,33 +74,13 @@
             <div class="rec-status">
               <el-tag :type="statusInfo(r.status).type" size="small" effect="light">{{ statusInfo(r.status).label }}</el-tag>
             </div>
-            <div class="rec-actions">
-              <el-button size="small" type="primary" :disabled="r.status !== 0" @click.stop="openTest(r)">去测试</el-button>
-              <el-icon class="rec-caret" :class="{ 'is-open': expanded === r.app_id }"><ArrowDown /></el-icon>
-            </div>
           </article>
+        </template>
 
-          <el-collapse-transition>
-            <div v-if="expanded === r.app_id" class="rec-expand">
-              <div class="expand-title">尝鲜测试</div>
-              <div class="expand-links">
-                <a :href="joinUrl(r.task_id)" target="_blank" rel="noopener" class="expand-link" @click.stop>
-                  <span class="expand-name">AppTest 加入页</span>
-                  <span class="expand-url">{{ joinUrl(r.task_id) }}</span>
-                </a>
-                <a :href="wapUrl(r)" target="_blank" rel="noopener" class="expand-link" @click.stop>
-                  <span class="expand-name">邀测网页</span>
-                  <span class="expand-url">{{ wapUrl(r) }}</span>
-                </a>
-              </div>
-              <div class="expand-foot">
-                <el-button link type="primary" @click.stop="goDetail(r)">查看全部信息 →</el-button>
-              </div>
-            </div>
-          </el-collapse-transition>
-        </div>
-
-        <el-empty v-if="!loading && !records.length" description="没有找到邀测任务" />
+        <el-empty
+          v-if="!loading && !records.length"
+          :description="isMaintenance ? '服务维护中，暂无法获取邀测任务' : '没有找到邀测任务'"
+        />
       </div>
 
       <div v-if="totalPages > 1" class="pager">
@@ -107,8 +95,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ArrowDown } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
+import { isMaintenance } from '../services/upstream-status';
 
 defineOptions({ name: 'InviteTestView' });
 
@@ -122,27 +110,14 @@ const STATUS_OPTIONS = [
   { value: '-3', label: '设备不支持' },
 ];
 
-interface InviteTask {
-  task_id: string;
-  version_name?: string;
-  start_time?: string;
-  end_time?: string;
-  status: number;
-}
-
 interface InviteRecord {
   app_id: string;
   app_name: string;
   app_icon?: string;
-  app_oid?: string;
-  test_desc?: string;
   version_name?: string;
   status: number;
   task_id: string;
   task_count: number;
-  start_time?: string;
-  end_time?: string;
-  tasks: InviteTask[];
 }
 
 const keyword = ref('');
@@ -154,7 +129,6 @@ const totalTasks = ref(0);
 const loading = ref(false);
 
 const router = useRouter();
-const expanded = ref('');
 
 const parseInput = ref('');
 const parseLoading = ref(false);
@@ -172,8 +146,6 @@ const statusInfo = (status: number) => {
     default: return { label: '未知', type: 'info' as const };
   }
 };
-
-const joinUrl = (taskId: string) => `https://appgallery.huawei.com/apptest/join/${taskId}`;
 
 const fetchRecords = async () => {
   loading.value = true;
@@ -211,24 +183,8 @@ const goPage = (delta: number) => {
   fetchRecords();
 };
 
-const toggle = (appId: string) => {
-  expanded.value = expanded.value === appId ? '' : appId;
-};
-
 const goDetail = (r: InviteRecord) => {
   router.push({ name: 'invite-test-detail', params: { taskId: r.task_id } });
-};
-
-/** 邀测网页（带 appoid 才能正确打开） */
-const wapUrl = (r: InviteRecord) => {
-  const base = `https://appgallery.huawei.com/link/invite-test-wap?taskId=${r.task_id}`;
-  return r.app_oid ? `${base}&appoid=${r.app_oid}` : base;
-};
-
-const openTest = (r: InviteRecord) => {
-  if (r.status !== 0 || !r.task_id) return;
-  // 优先打开邀测网页；AppTest 加入页作为备选保留在展开区
-  window.open(wapUrl(r), '_blank', 'noopener');
 };
 
 const parseLink = async () => {
@@ -425,10 +381,74 @@ onMounted(fetchRecords);
   min-height: 80px;
 }
 
+/* 列表骨架：一行一条，结构跟真实行一致 */
+.rec-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-bg-color);
+}
+
+.rec-skeleton-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  flex: none;
+  background: var(--el-fill-color);
+  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.rec-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rec-skeleton-name {
+  width: 40%;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.rec-skeleton-meta {
+  width: 60%;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.rec-skeleton-tag {
+  width: 48px;
+  height: 20px;
+  border-radius: 10px;
+  flex: none;
+  background: var(--el-fill-color);
+  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes rec-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
 .rec {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 120px auto;
-  grid-template-areas: 'icon main status actions';
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-areas: 'icon main status';
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
@@ -437,13 +457,6 @@ onMounted(fetchRecords);
   background: var(--el-bg-color);
   cursor: pointer;
   transition: border-color 0.16s ease, background 0.16s ease;
-}
-
-.rec.is-open {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  border-color: var(--el-border-color);
-  background: var(--el-fill-color-lighter);
 }
 
 .rec:hover {
@@ -494,14 +507,6 @@ onMounted(fetchRecords);
   grid-area: status;
   display: flex;
   align-items: center;
-  justify-self: start;
-}
-
-.rec-actions {
-  grid-area: actions;
-  display: flex;
-  align-items: center;
-  gap: 6px;
   justify-self: end;
 }
 
@@ -519,98 +524,12 @@ onMounted(fetchRecords);
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 展开 · 尝鲜测试 ---------- */
-.rec-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.rec-caret {
-  margin-left: 2px;
-  color: var(--el-text-color-placeholder);
-  transition: transform 0.2s ease;
-}
-
-.rec-caret.is-open {
-  transform: rotate(180deg);
-}
-
-.rec-expand {
-  padding: 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-top: 0;
-  border-radius: 0 0 12px 12px;
-  background: var(--el-fill-color-lighter);
-}
-
-.expand-title {
-  margin-bottom: 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--el-text-color-secondary);
-}
-
-.expand-links {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 8px;
-}
-
-.expand-link {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 10px;
-  background: var(--el-bg-color);
-  text-decoration: none;
-  transition: border-color 0.16s ease;
-}
-
-.expand-link:hover {
-  border-color: var(--el-color-primary);
-}
-
-.expand-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--el-color-primary);
-}
-
-.expand-url {
-  font-size: 11.5px;
-  color: var(--el-text-color-placeholder);
-  word-break: break-all;
-  font-family: Consolas, monospace;
-}
-
-.expand-foot {
-  margin-top: 10px;
-  display: flex;
-  justify-content: flex-end;
-}
-
 @media (max-width: 640px) {
   .invite-view {
     padding: 16px 14px 28px;
   }
   .parse-row {
     flex-direction: column;
-  }
-  .rec {
-    grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-areas:
-      'icon main'
-      'status actions';
-    row-gap: 8px;
-  }
-  .rec-status {
-    justify-self: start;
-    grid-area: status;
-  }
-  .rec-actions {
-    justify-self: end;
   }
 }
 </style>

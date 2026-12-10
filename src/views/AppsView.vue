@@ -254,7 +254,7 @@ const pageTitle = computed(() => {
   return '应用分类';
 });
 
-const showHomeSkeleton = computed(() => categoriesLoading.value && categories.value.length === 0);
+const showHomeSkeleton = computed(() => categoriesLoading.value || categories.value.length === 0);
 const categoryPageKey = computed(() => `${activeDevice.value}-${categoryPageVersion.value}`);
 
 const deviceStats = ref<Record<string, number | string>>({

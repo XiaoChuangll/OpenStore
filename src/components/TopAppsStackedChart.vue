@@ -11,6 +11,7 @@
           >
             {{ title }}
           </span>
+          <MaintenanceTag />
         </div>
         <div class="controls">
           <el-select v-model="topN" size="small" :style="{ width: selectWidthOf(TOP_N_LABELS) }" @change="load">
@@ -27,8 +28,17 @@
       </div>
     </template>
 
-    <div v-loading="loading" class="stacked-body">
+    <div v-loading="loading && rows.length > 0" class="stacked-body">
       <div ref="chartRef" class="stacked-chart"></div>
+      <!-- 加载中：给图表位置一个柱状骨架，不再是空块/转圈 -->
+      <div v-if="loading && !rows.length" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${26 + ((i * 9) % 48)}%` }"
+        ></span>
+      </div>
 
       <!-- 名次清单默认折叠：卡片主体留给图，需要明细再展开（展开/收起带高度补间） -->
       <button
@@ -91,6 +101,7 @@ import { animateHeightChange } from '../utils/collapse-animate';
 import { useRoute, useRouter } from 'vue-router';
 import * as echarts from 'echarts';
 import { hmApi } from '../services/hm-api';
+import MaintenanceTag from './MaintenanceTag.vue';
 import { getAppsByCategory } from '../services/next-api';
 import { selectWidthOf } from '../utils/select-width';
 
@@ -543,6 +554,7 @@ onUnmounted(() => {
 }
 
 .stacked-body {
+  position: relative;
   display: flex;
   flex-direction: column;
   /*
@@ -552,6 +564,8 @@ onUnmounted(() => {
    */
   gap: 0;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
 
 .stacked-chart {
   width: 100%;

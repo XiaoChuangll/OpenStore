@@ -1,6 +1,13 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { translateAppsListCall } from './upstream-compat';
+import {
+  isMaintenance,
+  isManualMaintenance,
+  isUpstreamMaintenance,
+  noteUpstreamFailure,
+  noteUpstreamSuccess
+} from './upstream-status';
 
 interface CacheItem<T> {
   data: T;
@@ -29,6 +36,21 @@ class HmApiClient {
   /** 主线路最近一次失败时间；冷却期内先走备用线路，冷却结束再试主线路 */
   private primaryFailedAt = 0;
   private static readonly PRIMARY_COOLDOWN_MS = 60 * 1000;
+
+  /** 自动检测到上游异常后，每 30s 才放一个探测请求，其余快速失败 */
+  private lastProbeAt = 0;
+  private static readonly MAINTENANCE_PROBE_MS = 30 * 1000;
+
+  /** 维护中是否直接快速失败（不打上游，避免每个请求都等超时） */
+  private shouldShortCircuitForMaintenance(): boolean {
+    // 后台手动开启维护：完全不请求上游
+    if (isManualMaintenance.value) return true;
+    // 自动检测到上游异常：保留低频探测，便于自动恢复
+    if (!isUpstreamMaintenance.value) return false;
+    if (Date.now() - this.lastProbeAt < HmApiClient.MAINTENANCE_PROBE_MS) return true;
+    this.lastProbeAt = Date.now();
+    return false;
+  }
 
   public isLoading = ref(false);
   private activeRequestCount = 0;
@@ -60,6 +82,11 @@ class HmApiClient {
     label: string,
     send: (baseUrl: string) => Promise<{ data: T }>
   ): Promise<T> {
+    // 维护中：不请求上游、也不结束 loading —— 所有卡片保持骨架，等维护结束再重新拉取
+    if (this.shouldShortCircuitForMaintenance()) {
+      return new Promise<T>(() => {});
+    }
+
     const candidates = this.getBaseCandidates();
     let lastError: unknown;
 
@@ -68,6 +95,7 @@ class HmApiClient {
       try {
         const response = await send(baseUrl);
         this.recordPrimaryResult(baseUrl, true);
+        noteUpstreamSuccess();
         return response.data;
       } catch (error) {
         lastError = error;
@@ -80,6 +108,8 @@ class HmApiClient {
       }
     }
 
+    // 所有线路都失败：5xx 视为上游维护中，全局提示条据此展示
+    noteUpstreamFailure((lastError as { response?: { status?: number } })?.response?.status);
     console.error(`[HmApi] All endpoints failed for ${label}`, lastError);
     throw lastError;
   }
@@ -184,6 +214,13 @@ class HmApiClient {
     }
   }
 
+  /** 维护结束：清掉挂起的在途请求（它们永远不会 settle），便于页面重新挂载后重新拉取 */
+  public resetAfterMaintenance() {
+    this.inFlight.clear();
+    this.activeRequestCount = 0;
+    this.isLoading.value = false;
+  }
+
   public async post<T>(path: string, data?: any, config?: AxiosRequestConfig): Promise<T> {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
 
@@ -215,6 +252,11 @@ export const hmApi = new HmApiClient({
   baseUrl: '/api/v0', // 走本站代理
   // 备用直连，默认关闭（不配则候选线路只有 /api/v0）；填了会构建进 JS 包，不是秘密
   fallbackUrl: import.meta.env.VITE_API_FALLBACK
+});
+
+// 维护结束：清掉维护期间挂起的请求，配合 App.vue 的 router-view key 重新挂载拉数据
+watch(isMaintenance, (on, was) => {
+  if (was === true && on === false) hmApi.resetAfterMaintenance();
 });
 
 export interface SubmissionComment {

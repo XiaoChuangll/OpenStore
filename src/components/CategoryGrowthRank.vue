@@ -8,6 +8,7 @@
             :class="{ 'title-link': route.path !== '/rank/category' }"
             @click="goToRank"
           >分类增长排行</span>
+          <MaintenanceTag />
           <el-select v-model="days" size="small" :style="{ width: selectWidthOf(DAY_LABELS) }" @change="fetchData">
             <el-option label="最近 7 天" :value="7" />
             <el-option label="最近 14 天" :value="14" />
@@ -33,7 +34,18 @@
       </div>
     </template>
 
-    <div v-if="viewMode === 'chart'" ref="chartRef" class="chart-box"></div>
+    <div v-if="viewMode === 'chart'" class="chart-wrap">
+      <div ref="chartRef" class="chart-box"></div>
+      <!-- 加载中：柱状骨架占端图表位置，不再是空块 -->
+      <div v-if="loading && !listRows.length" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${28 + ((i * 7) % 46)}%` }"
+        ></span>
+      </div>
+    </div>
     <RankBarList v-else :rows="listRows" :loading="loading" tone="success" @select="openCategory" />
   </el-card>
 </template>
@@ -52,6 +64,7 @@ import { useRoute, useRouter } from 'vue-router';
 import * as echarts from 'echarts';
 import { TrendCharts, List, Connection } from '@element-plus/icons-vue';
 import RankBarList from './RankBarList.vue';
+import MaintenanceTag from './MaintenanceTag.vue';
 import { getCategoryGrowthRanking, mergeCategoryGrowth, type CategoryGrowthItem } from '../services/next-api';
 import { selectWidthOf } from '../utils/select-width';
 import { CATEGORY_ICON_MAP } from '../utils/category-icons';
@@ -302,6 +315,8 @@ onUnmounted(() => {
   width: 100%;
   min-height: 300px;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
 
 @media (max-width: 768px) {
   /*

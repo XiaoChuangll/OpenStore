@@ -16,12 +16,13 @@ import { morphNavigate } from './utils/player-morph';
 import {
   Moon, Sunny, ArrowLeft, Compass, Refresh, Collection, Close, Monitor, Edit,
   InfoFilled, CaretRight, Document, Grid, Trophy, TrendCharts, Histogram, Connection,
-  DataAnalysis, Star, Medal,
+  DataAnalysis, Star, Medal, WarningFilled,
 } from '@element-plus/icons-vue';
 import { useAuthStore } from './stores/auth';
 import { applyPageMeta, pageShareMeta } from './utils/page-share';
 import { getCategories, type NextAppCategory } from './services/next-api';
 import { CATEGORY_ICON_MAP } from './utils/category-icons';
+import { isMaintenance, maintenanceEpoch } from './services/upstream-status';
 
 const themeStore = useThemeStore();
 const layoutStore = useLayoutStore();
@@ -29,6 +30,60 @@ const playerStore = usePlayerStore();
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+
+/**
+ * 不需要上游数据的页面：文章 / 关于 / 登录 / 后台。
+ * 维护提示条和顶栏「维护中」胶囊只在会用到上游数据的页面展示。
+ * 注意匹配 route.matched：刷新时路由还没解析完，此时不能先冒出维护提示。
+ */
+const NO_UPSTREAM_PREFIXES = ['/articles', '/about', '/login', '/admin'];
+const showMaintenanceUi = computed(
+  () =>
+    route.matched.length > 0 &&
+    isMaintenance.value &&
+    !NO_UPSTREAM_PREFIXES.some((p) => route.path === p || route.path.startsWith(`${p}/`))
+);
+
+/** 路由默认标题：视图还没挂载时先用它兜底，避免刷新时顶栏标题先空一下 */
+const ROUTE_TITLES: Record<string, string> = {
+  home: '首页',
+  music: '音乐',
+  player: '播放器',
+  apps: '应用',
+  'next-app-detail': '应用详情',
+  'app-card-detail': '应用详情',
+  'app-cards': '应用卡片',
+  updates: '更新',
+  'updates-app-detail': '更新详情',
+  topics: '专题',
+  'topic-detail': '专题详情',
+  'app-dashboard': '应用看板',
+  'total-rank': '总榜',
+  'growth-rank': '飙升榜',
+  'history-rank': '历史榜',
+  'non-huawei-rank': '第三方',
+  'category-rank': '分类榜',
+  'rating-rank': '评分榜',
+  'reputation-rank': '口碑榜',
+  'system-status': '系统状态',
+  'invite-test': '邀测',
+  'invite-test-detail': '邀测详情',
+  articles: '文章',
+  'article-detail': '文章详情',
+  submission: '投稿',
+  about: '关于',
+  login: '登录',
+  'admin-login': '登录',
+  'admin-dashboard': '后台',
+  'admin-feedbacks': '后台',
+  'admin-settings': '后台',
+  'admin-seo': '后台',
+  'not-found': '未找到'
+};
+
+const headerTitle = computed(
+  () => layoutStore.pageTitle || ROUTE_TITLES[String(route.name || '')] || ''
+);
 
 const isMobileMenuOpen = ref(false);
 const isAuthed = computed(() => authStore.isLoggedIn());
@@ -447,7 +502,10 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 
       <div class="header-center">
         <transition name="fade-slide">
-          <span v-if="!layoutStore.showCustomTitle" class="page-title">{{ layoutStore.pageTitle }}</span>
+          <span v-if="!layoutStore.showCustomTitle" class="page-title">
+            {{ headerTitle }}
+            <span v-if="showMaintenanceUi" class="header-maintenance">维护中</span>
+          </span>
         </transition>
         <div id="header-teleport-target" class="header-teleport-target"></div>
       </div>
@@ -458,6 +516,10 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
     </el-header>
 
     <el-main class="main-content" :class="{ 'main-content--overflow-visible': isAdminDashboard }">
+      <div v-if="showMaintenanceUi" class="upstream-banner">
+        <el-icon><WarningFilled /></el-icon>
+        <span>服务正在维护，部分数据可能暂时不可用，请稍后再试</span>
+      </div>
       <div v-if="isRankRoute" class="rank-nav-shell">
         <RankNavigation />
       </div>
@@ -466,7 +528,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
           include="HomeView,MusicView,PlayerView,AppsView,UpdatesView,TopicView,TotalRankView,GrowthRankView,HistoryRankView,NonHuaweiRankView,CategoryRankView,RatingRankView,ReputationRankView,InviteTestView,AppCardView,ArticlesView,AboutView,SubmissionView,SystemStatusView,ArticleDetailView,TopicDetailView,UpdatesAppDetailView,AppDashboardView,NextAppDetailView"
           :max="30"
         >
-          <component :is="Component" :key="route.path" />
+          <component :is="Component" :key="`${route.path}::${maintenanceEpoch}`" />
         </keep-alive>
       </router-view>
     </el-main>
@@ -573,6 +635,23 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 
 .main-content {
   padding-bottom: 100px; /* 给迷你播放条留位置 */
+}
+
+/* 维护提示条：后台手动开启或上游连续 5xx 时出现，维护结束自动消失 */
+.upstream-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 40px);
+  max-width: 1400px;
+  margin: 12px auto 0;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--el-color-warning) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--el-color-warning) 12%, transparent);
+  color: var(--el-color-warning);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .rank-nav-shell {
@@ -923,6 +1002,19 @@ html.dark .rail-brand-mark {
   place-items: center;
   height: 100%;
   pointer-events: none;
+}
+
+/* 顶栏常驻的维护标记 */
+.header-maintenance {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  vertical-align: middle;
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 16%, transparent);
 }
 
 .header-center > * {

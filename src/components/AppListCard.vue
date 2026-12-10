@@ -6,6 +6,7 @@
         <div class="header-left">
           <span class="card-title">应用搜索</span>
           <span class="chip result-count">共 {{ total }} 个应用</span>
+          <MaintenanceTag />
         </div>
         <el-icon class="collapse-icon" :class="{ 'is-collapsed': !expanded }">
           <ArrowDown />
@@ -87,7 +88,26 @@
     <div class="collapsible-wrapper" :class="{ 'is-collapsed': !expanded }">
       <div class="list-body">
       <!-- 列表统一用卡片式（原来移动端那套）：窄屏单列，宽屏两列 -->
-      <div :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]" v-loading="loading">
+      <!-- 加载中且还没有数据：直接给骨架，不用转圈遮罩 -->
+      <div
+        v-if="loading && !apps.length"
+        :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]"
+      >
+        <div v-for="i in pageSize" :key="`skeleton-${i}`" class="mobile-app-card skeleton-app-card">
+          <el-skeleton animated>
+            <template #template>
+              <div class="skeleton-app-row">
+                <el-skeleton-item variant="image" class="skeleton-app-icon" />
+                <div class="skeleton-app-lines">
+                  <el-skeleton-item variant="h3" style="width: 50%" />
+                  <el-skeleton-item variant="text" style="width: 80%" />
+                </div>
+              </div>
+            </template>
+          </el-skeleton>
+        </div>
+      </div>
+      <div v-else :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]" v-loading="loading">
       <div 
         v-for="(app, index) in apps" 
         :key="app.id || index" 
@@ -176,6 +196,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Search, Download, ArrowDown, CircleClose } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
+import MaintenanceTag from './MaintenanceTag.vue';
 
 const router = useRouter();
 
@@ -676,6 +697,32 @@ onUnmounted(() => {
   padding: 14px;
   cursor: pointer;
   transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+/* 加载骨架：维护中/首屏都只看到骨架，不再出现转圈遮罩 */
+.skeleton-app-card {
+  pointer-events: none;
+}
+
+.skeleton-app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.skeleton-app-icon {
+  width: 52px !important;
+  height: 52px !important;
+  border-radius: 12px !important;
+  flex-shrink: 0;
+}
+
+.skeleton-app-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .mobile-app-card:hover {

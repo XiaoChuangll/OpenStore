@@ -4,7 +4,10 @@
       <el-skeleton :rows="8" animated />
     </div>
 
-    <el-empty v-else-if="!summary" description="未找到该邀测任务" />
+    <el-empty
+      v-else-if="!summary"
+      :description="isMaintenance ? '服务维护中，暂无法获取邀测详情' : '未找到该邀测任务'"
+    />
 
     <template v-else>
       <!-- 应用头部 -->
@@ -17,6 +20,7 @@
               <span class="hero-ver-inline">v{{ summary.version_name }}<template v-if="buildText"> ({{ buildText }})</template></span>
             </h1>
             <div class="hero-tags">
+              <el-tag v-if="isMaintenance" type="warning" effect="light" size="small">维护中</el-tag>
               <el-tag v-if="summary.status === 0" type="success" effect="light" size="small">可加入测试</el-tag>
               <el-tag v-else :type="statusInfo(summary.status).type" effect="light" size="small">{{ statusInfo(summary.status).label }}</el-tag>
               <el-tag v-if="summary.is_listed_on_market" class="hero-listed" type="success" effect="light" size="small">已上架 · {{ summary.listed_pkg_name || '—' }}</el-tag>
@@ -52,30 +56,55 @@
             <span v-else class="info-value" :title="item.value">{{ item.value }}</span>
           </div>
         </div>
-
-        <div class="copy-row">
-          <el-button size="small" @click="copyText(summary.app_id, 'App ID')">复制 App ID</el-button>
-          <el-button size="small" @click="copyText(summary.task_id, 'Task ID')">复制 Task ID</el-button>
-          <el-button size="small" @click="copyText(summary.app_oid, 'OID')">复制 OID</el-button>
-        </div>
       </el-card>
 
       <!-- 尝鲜测试入口 -->
       <el-card class="panel" shadow="never">
-        <div class="panel-title">尝鲜测试 · 邀测入口</div>
-        <div class="link-grid">
-          <a
+        <div class="panel-title">尝鲜测试 <span class="panel-count">{{ links.length }} 条</span></div>
+        <div class="link-list">
+          <div
             v-for="l in links"
-            :key="l.url"
-            :href="l.url"
-            target="_blank"
-            rel="noopener"
-            class="link-card"
+            :key="l.type"
+            class="link-row"
+            role="button"
+            tabindex="0"
+            :title="`打开：${l.url}`"
+            @click="handleLink(l.url)"
+            @keydown.enter.prevent="handleLink(l.url)"
           >
-            <span class="link-name">{{ l.label }}</span>
+            <div class="link-head">
+              <span class="link-name">{{ l.label }}</span>
+              <button
+                type="button"
+                class="link-copy-btn"
+                :aria-label="`复制${l.label}`"
+                @click.stop="copyText(l.url, l.label)"
+              >
+                <el-icon><CopyDocument /></el-icon>
+              </button>
+            </div>
             <span class="link-url">{{ l.url }}</span>
-          </a>
+          </div>
         </div>
+      </el-card>
+
+      <!-- 已收录入口明细 -->
+      <el-card class="panel" shadow="never">
+        <div class="panel-title">已收录入口明细 <span class="panel-count">{{ rawLinks.length }} 条</span></div>
+        <div v-if="rawLinks.length" class="entry-list">
+          <div v-for="l in rawLinks" :key="l.id" class="entry-row">
+            <div class="entry-head">
+              <span class="entry-type">{{ linkTypeLabel(l.link_type) }}</span>
+            </div>
+            <div class="entry-url" :title="l.normalized_url">{{ l.normalized_url }}</div>
+            <div class="entry-meta">
+              <span>首次收录：{{ fmtDateTime(l.first_seen_at) }}</span>
+              <span>最近检查：{{ fmtDateTime(l.last_checked_at) }}</span>
+              <span v-if="l.invite_code || l.invitation_code">邀请码：{{ l.invite_code || l.invitation_code }}</span>
+            </div>
+          </div>
+        </div>
+        <p v-else class="detail-empty">暂无收录入口</p>
       </el-card>
 
       <!-- 应用介绍 -->
@@ -105,6 +134,26 @@
         </div>
         <p v-else class="detail-empty">暂无版本历史</p>
       </el-card>
+
+      <!-- 同应用其他测试任务 -->
+      <el-card v-if="siblingTasks.length" class="panel" shadow="never">
+        <div class="panel-title">同应用其他测试任务 <span class="panel-count">{{ siblingTasks.length }} 个</span></div>
+        <div class="sibling-list">
+          <div
+            v-for="t in siblingTasks"
+            :key="t.task_id"
+            class="sibling-row"
+            role="button"
+            tabindex="0"
+            @click="goSibling(t)"
+            @keydown.enter.prevent="goSibling(t)"
+          >
+            <span class="sibling-ver">v{{ t.version_name || '—' }}<em v-if="t.version_code">（{{ t.version_code }}）</em></span>
+            <span class="sibling-period">{{ fmtDateTime(t.start_time) }} ~ {{ fmtDateTime(t.end_time) }}</span>
+            <el-tag :type="statusInfo(t.status).type" size="small" effect="light">{{ statusInfo(t.status).label }}</el-tag>
+          </div>
+        </div>
+      </el-card>
     </template>
   </div>
 </template>
@@ -113,12 +162,14 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
+import { CopyDocument } from '@element-plus/icons-vue';
 import { useLayoutStore } from '../stores/layout';
-import { clearPageShareMeta, setPageShareMeta, shareCurrentPage } from '../utils/page-share';
+import { clearPageShareMeta, setPageShareMeta } from '../utils/page-share';
 import { goBackOrHome } from '../utils/route-scroll';
 import DeviceIcon, { type DeviceKind } from '../components/DeviceIcon.vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
 import { hmApi } from '../services/hm-api';
+import { isMaintenance } from '../services/upstream-status';
 
 defineOptions({ name: 'InviteTestDetailView' });
 
@@ -130,6 +181,9 @@ const loading = ref(false);
 const summary = ref<any>(null);
 const history = ref<any[]>([]);
 const rawLinks = ref<any[]>([]);
+const siblingTasks = ref<any[]>([]);
+/** 应用类型 / 分类（邀测摘要里没有，取应用信息接口） */
+const categoryText = ref('');
 
 const taskId = computed(() => String(route.params.taskId || ''));
 
@@ -192,6 +246,18 @@ const ctypeLabel = (ctype?: number) => {
   return ctype === 17 ? '纯血鸿蒙应用' : '应用';
 };
 
+/** 应用类型 / 分类：邀测摘要里没有，取应用信息接口的 kind_type_name + kind_name */
+const fetchCategory = async (appId?: string) => {
+  if (!appId) return;
+  try {
+    const res = await hmApi.get<any>('/miaomiao/appinfo', { app_id: appId });
+    const info = res?.data || null;
+    categoryText.value = [info?.kind_type_name, info?.kind_name].filter(Boolean).join(' · ');
+  } catch {
+    categoryText.value = '';
+  }
+};
+
 /** AppTest 加入页（应用市场测试加入入口） */
 const joinLink = computed(() => (taskId.value ? `https://appgallery.huawei.com/apptest/join/${taskId.value}` : ''));
 
@@ -206,25 +272,31 @@ const linkTypeLabel = (type?: string) => {
   switch (type) {
     case 'invite_test_wap': return '邀测网页';
     case 'apptest_join': return 'AppTest 加入页';
+    case 'apptest_public': return 'AppTest 公开短链';
     case 'store_deeplink': return '应用市场直达';
     default: return type || '邀测链接';
   }
 };
 
+const LINK_ORDER = ['invite_test_wap', 'apptest_join', 'apptest_public', 'store_deeplink'];
+
 const links = computed(() => {
-  const out: Array<{ label: string; url: string }> = [];
-  const seen = new Set<string>();
-  const push = (label: string, url: string) => {
-    if (!url || seen.has(url)) return;
-    seen.add(url);
-    out.push({ label, url });
+  const byType = new Map<string, { type: string; label: string; url: string }>();
+  const add = (type: string, url: string) => {
+    if (!url) return;
+    byType.set(type, { type, label: linkTypeLabel(type), url });
   };
-  push('邀测网页', wapLink.value);
-  push('AppTest 加入页', joinLink.value);
   for (const l of rawLinks.value) {
-    if (l?.normalized_url) push(linkTypeLabel(l.link_type), l.normalized_url);
+    if (l?.normalized_url) add(l.link_type || 'other', l.normalized_url);
   }
-  return out;
+  // 构造的入口覆盖后端同名链接（邀测网页带 appoid 才能正确打开）
+  add('apptest_join', joinLink.value);
+  add('invite_test_wap', wapLink.value);
+  const rank = (t: string) => {
+    const i = LINK_ORDER.indexOf(t);
+    return i < 0 ? 99 : i;
+  };
+  return [...byType.values()].sort((a, b) => rank(a.type) - rank(b.type));
 });
 
 /** 版本构建号：version_code_build，如 2000006_1 */
@@ -258,7 +330,7 @@ const infoItems = computed<InfoItem[]>(() => {
     { label: '应用编号', value: s.app_id || '—' },
     { label: '任务编号', value: s.task_id || '—' },
     { label: '应用 OID', value: s.app_oid || '—' },
-    { label: '应用类型', value: ctypeLabel(s.ctype), tag: true },
+    { label: '应用类型', value: categoryText.value || ctypeLabel(s.ctype), tag: true },
     { label: '发布站点', value: s.site || '—' },
     { label: '支持设备', devices: deviceItems.value },
     { label: '测试周期', value: `${fmtDateTime(s.start_time)} ~ ${fmtDateTime(s.end_time)}` },
@@ -279,8 +351,19 @@ const copyText = async (text?: string, label?: string) => {
   }
 };
 
-/** 分享：带应用名称 + 应用说明 + 应用图标（系统分享面板，回退复制链接） */
-const sharePage = () => shareCurrentPage('已复制邀测分享信息');
+/** 点击链接卡片：打开链接 */
+const handleLink = (url: string) => {
+  if (!url) return;
+  window.open(url, '_blank', 'noopener');
+};
+
+/** 跳到同应用的其他测试任务 */
+const goSibling = (t: any) => {
+  if (t?.task_id) router.push({ name: 'invite-test-detail', params: { taskId: t.task_id } });
+};
+
+/** 分享按钮：复制当前页面链接 */
+const sharePage = () => copyText(window.location.href, '链接');
 
 /** 测试：优先打开邀测网页 */
 const openTest = () => {
@@ -290,19 +373,24 @@ const openTest = () => {
 const fetchDetail = async () => {
   if (!taskId.value) return;
   loading.value = true;
+  categoryText.value = '';
   try {
     const res = await hmApi.get<any>(`/miaomiao/invite-records/${taskId.value}`);
     const data = res?.data || null;
     summary.value = data?.summary || null;
     history.value = Array.isArray(data?.history) ? data.history : [];
     rawLinks.value = Array.isArray(data?.links) ? data.links : [];
+    siblingTasks.value = Array.isArray(data?.sibling_tasks) ? data.sibling_tasks : [];
+
+    // 应用类型 / 分类（不阻塞首屏）
+    void fetchCategory(summary.value?.app_id);
 
     // 顶栏只展示应用名称；分享卡片带上应用名称与说明
     const appName = summary.value?.app_name;
     if (appName) {
       layoutStore.setPageInfo(appName, true, () => goBackOrHome(router, '/invite-test'));
       setPageShareMeta({
-        title: appName,
+        title: `尝鲜应用 | ${appName}`,
         description: summary.value?.app_desc || summary.value?.test_desc || '',
         image: summary.value?.app_icon || '',
       });
@@ -311,6 +399,7 @@ const fetchDetail = async () => {
     summary.value = null;
     history.value = [];
     rawLinks.value = [];
+    siblingTasks.value = [];
   } finally {
     loading.value = false;
   }
@@ -486,35 +575,56 @@ watch(taskId, fetchDetail, { immediate: true });
   color: var(--el-text-color-placeholder);
 }
 
-.copy-row {
-  margin-top: 14px;
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 /* ---------- 链接 ---------- */
-.link-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.link-card {
+.link-row {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
   background: var(--el-fill-color-lighter);
-  text-decoration: none;
+  cursor: pointer;
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
-.link-card:hover {
+.link-row:hover,
+.link-row:focus-visible {
   border-color: var(--el-color-primary);
   background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+}
+
+.link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.link-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.link-copy-btn:hover {
+  background: var(--el-fill-color);
+  color: var(--el-color-primary);
 }
 
 .link-name {
@@ -525,9 +635,102 @@ watch(taskId, fetchDetail, { immediate: true });
 
 .link-url {
   font-size: 11.5px;
-  color: var(--el-text-color-secondary);
-  word-break: break-all;
+  color: var(--el-text-color-placeholder);
   font-family: Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 已收录入口明细 ---------- */
+.entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entry-row {
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+}
+
+.entry-head {
+  margin-bottom: 4px;
+}
+
+.entry-type {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+}
+
+.entry-url {
+  font-size: 11.5px;
+  color: var(--el-text-color-placeholder);
+  font-family: Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.entry-meta {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+}
+
+/* ---------- 同应用其他测试任务 ---------- */
+.sibling-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sibling-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.sibling-row:hover,
+.sibling-row:focus-visible {
+  border-color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+}
+
+.sibling-ver {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.sibling-ver em {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--el-text-color-placeholder);
+}
+
+.sibling-period {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- 文本（测试说明 / 应用介绍 / 版本说明 统一为可滚动文本框） ---------- */
@@ -654,10 +857,6 @@ watch(taskId, fetchDetail, { immediate: true });
     overflow: visible;
     text-overflow: clip;
     overflow-wrap: anywhere;
-  }
-  .copy-row {
-    margin-top: 10px;
-    gap: 6px;
   }
 }
 </style>

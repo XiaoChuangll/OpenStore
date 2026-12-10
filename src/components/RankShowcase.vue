@@ -3,7 +3,20 @@
     榜单展示组件：前三名做成「领奖台」，其余做成紧凑列表。
     用于口碑榜 / 评分榜这类按单一指标排行的榜单。
   -->
-  <div v-loading="loading" class="rank-showcase">
+  <div v-loading="loading && rows.length > 0" class="rank-showcase">
+    <!-- 加载中：骨架；已有数据时再用遮罩刷新 -->
+    <div v-if="loading && !rows.length" class="rs-skeleton-list">
+      <el-skeleton v-for="i in 6" :key="`rs-sk-${i}`" animated>
+        <template #template>
+          <div class="rs-skeleton">
+            <el-skeleton-item variant="circle" class="rs-skeleton-icon" />
+            <el-skeleton-item variant="text" class="rs-skeleton-name" />
+            <el-skeleton-item variant="text" class="rs-skeleton-bar" />
+            <el-skeleton-item variant="text" class="rs-skeleton-value" />
+          </div>
+        </template>
+      </el-skeleton>
+    </div>
     <!-- 前三名领奖台：银 1 2 3 的视觉顺序 = 2 金 1 铜 3 -->
     <div v-if="top3.length" class="podium">
       <button
@@ -121,6 +134,43 @@ const barWidth = (value: number) => {
 <style scoped>
 .rank-showcase {
   min-height: 120px;
+}
+
+/* 加载骨架：一行一个占位，避免出现转圈遮罩 */
+.rs-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.rs-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rs-skeleton-icon {
+  width: 28px !important;
+  height: 28px !important;
+  flex-shrink: 0;
+}
+
+.rs-skeleton-name {
+  width: 28% !important;
+  height: 14px !important;
+  flex-shrink: 0;
+}
+
+.rs-skeleton-bar {
+  flex: 1;
+  height: 8px !important;
+}
+
+.rs-skeleton-value {
+  width: 56px !important;
+  height: 14px !important;
+  flex-shrink: 0;
 }
 
 /* ===================== 前三名领奖台 ===================== */

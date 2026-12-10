@@ -1,10 +1,11 @@
 <template>
-  <el-card class="overview-card" shadow="hover" v-loading="loading">
+  <el-card class="overview-card" shadow="hover">
     <template #header>
       <div class="card-header">
         <div class="header-left">
           <span class="card-title">市场概览</span>
           <span class="card-desc">HarmonyOS 生态数据</span>
+          <MaintenanceTag />
         </div>
         <div v-if="marketInfo.app_count?.max_download_count" class="volume-badge">
           <span class="volume-dot"></span>
@@ -20,28 +21,28 @@
       <div class="stat-cell stat-cell--primary">
         <span class="stat-label"><i class="stat-dot"></i>应用总数量</span>
         <div class="stat-value">
-          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <span v-if="showSkeleton" class="stat-skeleton" aria-hidden="true"></span>
           <AnimatedNumber v-else :value="marketInfo.app_count?.total || 0" />
         </div>
       </div>
       <div class="stat-cell stat-cell--success">
         <span class="stat-label"><i class="stat-dot"></i>元服务总数</span>
         <div class="stat-value">
-          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <span v-if="showSkeleton" class="stat-skeleton" aria-hidden="true"></span>
           <AnimatedNumber v-else :value="marketInfo.app_count?.atomic_services || 0" />
         </div>
       </div>
       <div class="stat-cell stat-cell--warning">
         <span class="stat-label"><i class="stat-dot"></i>开发者总数</span>
         <div class="stat-value">
-          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <span v-if="showSkeleton" class="stat-skeleton" aria-hidden="true"></span>
           <AnimatedNumber v-else :value="marketInfo.developer_count || 0" />
         </div>
       </div>
       <div class="stat-cell stat-cell--danger">
         <span class="stat-label"><i class="stat-dot"></i>专题总数量</span>
         <div class="stat-value">
-          <el-skeleton-item v-if="loading" variant="text" style="width: 80px; height: 30px" />
+          <span v-if="showSkeleton" class="stat-skeleton" aria-hidden="true"></span>
           <AnimatedNumber v-else :value="marketInfo.substance_count || 0" />
         </div>
       </div>
@@ -50,9 +51,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { hmApi } from '../services/hm-api';
 import AnimatedNumber from './AnimatedNumber.vue';
+import MaintenanceTag from './MaintenanceTag.vue';
 
 interface AppCount {
   apps: number;
@@ -70,6 +72,8 @@ interface MarketInfo {
 
 const marketInfo = ref<Partial<MarketInfo>>({});
 const loading = ref(false);
+/** 数字位置在加载中/没数据时用数字骨架占位 */
+const showSkeleton = computed(() => loading.value || !marketInfo.value?.app_count);
 
 const fetchMarketInfo = async () => {
   loading.value = true;
@@ -213,6 +217,21 @@ onMounted(() => {
   letter-spacing: -0.6px;
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* 数字骨架：只在数字位置占位，不盖整张卡 */
+.stat-skeleton {
+  display: inline-block;
+  width: 88px;
+  height: 26px;
+  border-radius: 6px;
+  background: var(--el-fill-color);
+  animation: stat-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes stat-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 @media (max-width: 768px) {

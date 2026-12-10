@@ -4,6 +4,7 @@
       <div class="card-header">
         <div class="header-left">
           <span class="card-title" :class="{ 'title-link': route.path !== '/rank/non-huawei' }" @click="goToRank">非华为应用下载榜</span>
+          <MaintenanceTag />
           <!-- 两个筛选框单独成组：窄屏时整组占到第二行，不会被挤变形 -->
           <div class="header-filters">
             <!-- 分类筛选：按榜单口径（分类别名组）筛出该分类下的应用。
@@ -58,7 +59,18 @@
         </div>
       </div>
     </template>
-    <div v-if="viewMode === 'chart'" ref="chartRef" class="chart-box"></div>
+    <div v-if="viewMode === 'chart'" class="chart-wrap">
+      <div ref="chartRef" class="chart-box"></div>
+      <!-- 加载中：柱状骨架占端图表位置，不再是空块 -->
+      <div v-if="loading && !listRows.length" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${26 + ((i * 9) % 48)}%` }"
+        ></span>
+      </div>
+    </div>
     <template v-else>
       <div ref="listWrapRef">
         <RankBarList
@@ -93,6 +105,7 @@ import { TrendCharts, List } from '@element-plus/icons-vue';
 import RankBarList from './RankBarList.vue';
 import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
+import MaintenanceTag from './MaintenanceTag.vue';
 import { getCategoryGrowthRanking, mergeCategoryGrowth, getAppsByCategory } from '../services/next-api';
 import { selectWidthOf } from '../utils/select-width';
 
@@ -475,7 +488,10 @@ const initChart = () => {
   });
 };
 
+const loading = ref(false);
+
 const fetchData = async () => {
+  loading.value = true;
   try {
     // 多要几条再裁：服务端会从结果里删掉被屏蔽的异常应用（上游 total 不变），
     // 正好要 30 条时会少一两个。详见 TotalDownloadRank 里的同一处注释。
@@ -583,6 +599,8 @@ const fetchData = async () => {
     initChart();
   } catch (error) {
     console.error('Failed to fetch non-huawei download rank:', error);
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -780,6 +798,9 @@ onUnmounted(() => {
   width: 100%;
   height: 300px;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
+
 .cursor-pointer {
   cursor: pointer;
 }

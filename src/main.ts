@@ -15,10 +15,15 @@ import router from './router'
 import './style.css'
 import { connectWS } from './services/ws'
 import { initContentRefresh } from './services/content-refresh'
+import { loadMaintenanceStatus } from './services/upstream-status'
 
 connectWS()
 // 后台保存内容后（WS 广播）清掉本地缓存并通知页面刷新
 initContentRefresh()
+// 先拿到后台维护开关：维护中时所有上游请求直接快速失败，不再等网络超时
+void loadMaintenanceStatus()
+// 定时刷新维护开关，后台开启/关闭后无需手动刷新页面
+setInterval(() => { void loadMaintenanceStatus() }, 60 * 1000)
 
 const app = createApp(App)
 

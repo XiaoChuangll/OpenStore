@@ -4,10 +4,15 @@
       <div class="card-header">
         <span class="header-title" @click="goToDetail">系统状态监控</span>
         <div class="status-summary">
-          <el-tag :type="isSystemOnline ? 'success' : 'danger'" size="small" effect="light" class="online-tag">
+          <el-tag
+            :type="isMaintenance ? 'warning' : (isSystemOnline ? 'success' : 'danger')"
+            size="small"
+            effect="light"
+            class="online-tag"
+          >
             <span class="tag-content">
               <span class="status-dot" :class="{ 'is-active': isSystemOnline }"></span>
-              <span>{{ isSystemOnline ? '系统在线' : '连接中断' }}</span>
+              <span>{{ isMaintenance ? '维护中' : (isSystemOnline ? '系统在线' : '连接中断') }}</span>
             </span>
           </el-tag>
         </div>
@@ -120,10 +125,10 @@
         <el-col :span="12" :xs="12" v-for="i in 6" :key="i">
           <div class="stat-item">
               <div class="stat-label">
-                <el-skeleton-item variant="text" style="width: 88px; height: 14px" />
+                <span class="stat-skeleton-label" aria-hidden="true"></span>
               </div>
               <div class="stat-value">
-                <el-skeleton-item variant="text" style="width: 56px; height: 19px" />
+                <span class="stat-skeleton-value" aria-hidden="true"></span>
               </div>
           </div>
         </el-col>
@@ -165,6 +170,7 @@ import { Connection, Loading, CircleCheck, Refresh } from '@element-plus/icons-v
 import { hmApi } from '../services/hm-api';
 import { useActiveScope } from '../utils/page-active';
 import AnimatedNumber from './AnimatedNumber.vue';
+import { isMaintenance } from '../services/upstream-status';
 
 const router = useRouter();
 
@@ -493,6 +499,30 @@ const pageActive = useActiveScope(startStream, stopStream);
   width: auto; /* Auto width */
   display: block;
   text-align: right; /* Right align value */
+}
+
+/* 数字骨架：只占数字位置，不铺整张卡 */
+.stat-skeleton-label {
+  display: inline-block;
+  width: 88px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  animation: stat-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.stat-skeleton-value {
+  display: inline-block;
+  width: 56px;
+  height: 19px;
+  border-radius: 5px;
+  background: var(--el-fill-color);
+  animation: stat-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes stat-skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 
 .stat-item :deep(.el-tag) {

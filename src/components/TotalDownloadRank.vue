@@ -4,6 +4,7 @@
       <div class="card-header">
         <div class="header-left">
           <span class="card-title" :class="{ 'title-link': route.path !== '/rank/total' }" @click="goToRank">总下载榜</span>
+          <MaintenanceTag />
           <el-select v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }" @change="fetchData">
             <el-option label="10条" :value="10" />
             <el-option label="20条" :value="20" />
@@ -39,7 +40,18 @@
         </div>
       </div>
     </template>
-    <div v-if="viewMode === 'chart'" ref="chartRef" class="chart-box"></div>
+    <div v-if="viewMode === 'chart'" class="chart-wrap">
+      <div ref="chartRef" class="chart-box"></div>
+      <!-- 加载中：给图表位置一个柱状骨架，不再是空块/转圈 -->
+      <div v-if="loading && !visibleRows.length" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${28 + ((i * 7) % 46)}%` }"
+        ></span>
+      </div>
+    </div>
     <!--
       改用横向排名条（原来是「竖柱 + 折线 + 悬浮图标 + 缩放条」的堆叠图）：
       手机上一列 30 根柱子要旋转标签、图例压在柱子上、还要拖缩放条，基本没法看。
@@ -86,6 +98,7 @@ import { useRouter, useRoute } from 'vue-router';
 import * as echarts from 'echarts';
 import { TrendCharts, List } from '@element-plus/icons-vue';
 import RankBarList from './RankBarList.vue';
+import MaintenanceTag from './MaintenanceTag.vue';
 import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
 import { selectWidthOf } from '../utils/select-width';
@@ -546,6 +559,8 @@ onUnmounted(() => {
   width: 100%;
   height: 300px;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
 
 @media (max-width: 768px) {
   /* 窄屏下标题和条数下拉保持同一行，放不下时整组换行。 */

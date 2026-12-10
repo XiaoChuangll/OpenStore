@@ -20,7 +20,7 @@
       </div>
     </header>
 
-    <div v-if="loading && topics.length === 0" class="topics-grid">
+    <div v-if="(loading || isMaintenance) && topics.length === 0" class="topics-grid">
       <div v-for="i in 6" :key="i" class="topic-card is-skeleton">
         <div class="topic-icons">
           <span v-for="n in 5" :key="n" class="app-icon-slot is-placeholder" />
@@ -120,6 +120,7 @@
 import { ref, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import { getTopics, getTopicDetail, type ShortSubstanceInfo } from '../services/api';
+import { isMaintenance } from '../services/upstream-status';
 import { ArrowRight, Calendar, Picture, Refresh } from '@element-plus/icons-vue';
 
 defineOptions({

@@ -4,8 +4,12 @@
     <div class="rs-head">
       <span class="rs-dot" :class="{ 'is-online': isStreamConnected }"></span>
       <span class="rs-title">系统状态</span>
-      <span class="rs-pill" :class="{ 'is-online': isStreamConnected }">
-        <template v-if="isSyncing">同步中</template>
+      <span
+        class="rs-pill"
+        :class="{ 'is-online': isStreamConnected && !isMaintenance, 'is-maintenance': isMaintenance }"
+      >
+        <template v-if="isMaintenance">维护中</template>
+        <template v-else-if="isSyncing">同步中</template>
         <template v-else>{{ streamStatusText }}</template>
       </span>
     </div>
@@ -44,6 +48,7 @@ import { computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useSystemStatusStore } from '../stores/system-status';
+import { isMaintenance } from '../services/upstream-status';
 
 const router = useRouter();
 const store = useSystemStatusStore();
@@ -137,6 +142,11 @@ onBeforeUnmount(() => store.stop());
 .rs-pill.is-online {
   color: var(--el-color-success);
   background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
+}
+
+.rs-pill.is-maintenance {
+  color: var(--el-color-warning);
+  background: color-mix(in srgb, var(--el-color-warning) 14%, transparent);
 }
 
 .rs-metrics {

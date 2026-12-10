@@ -4,6 +4,7 @@
       <div class="card-header">
         <div class="header-left">
           <span class="title-text" :class="{ 'title-link': route.path !== '/rank/history' }" @click="goToRank">鸿蒙应用下载量历史</span>
+          <MaintenanceTag />
           <el-tag 
             size="small" 
             effect="plain" 
@@ -51,7 +52,18 @@
         </div>
       </div>
     </template>
-    <div v-if="viewMode === 'chart'" ref="chartRef" class="chart-box"></div>
+    <div v-if="viewMode === 'chart'" class="chart-wrap">
+      <div ref="chartRef" class="chart-box"></div>
+      <!-- 加载中：柱状骨架占端图表位置，不再是空块 -->
+      <div v-if="loading" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${24 + ((i * 9) % 50)}%` }"
+        ></span>
+      </div>
+    </div>
     <!--
       这张卡的数据是"一个应用随时间的下载量"，不是排行榜，
       所以列表视图不做排名条，而是一份自上而下的时间台账：
@@ -83,6 +95,7 @@ import { useRouter, useRoute } from 'vue-router';
 import * as echarts from 'echarts';
 import { TrendCharts, List } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
+import MaintenanceTag from './MaintenanceTag.vue';
 
 const VIEW_MODE_KEY = 'rank.history.view';
 
@@ -378,7 +391,10 @@ const initChart = () => {
   chartInstance.setOption(option);
 };
 
+const loading = ref(false);
+
 const fetchData = async () => {
+  loading.value = true;
   try {
     const topAppRes = await hmApi.get<any>('/apps/list/1', {
       page_size: 1,
@@ -441,6 +457,8 @@ const fetchData = async () => {
     console.error('Failed to fetch history:', error);
     appName.value = 'Error';
     todayIncrement.value = null;
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -511,6 +529,8 @@ onUnmounted(() => {
   width: 100%;
   height: 300px;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
 
 /* ---------------- 时间台账（历史榜的列表视图） ---------------- */
 .tl-list {

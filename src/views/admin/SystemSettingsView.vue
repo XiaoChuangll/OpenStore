@@ -122,6 +122,28 @@
           <el-alert type="success" :closable="false" show-icon title="配色保存后立即对全站生效" />
         </div>
       </AdminSection>
+
+      <!-- 维护模式：手动开启后前台显示维护提示 -->
+      <AdminSection title="维护模式" class="maintenance-card">
+        <template #meta>
+          <span class="meta-chip" :class="{ 'is-dirty': maintenanceEnabled }">
+            {{ maintenanceEnabled ? '维护中' : '正常' }}
+          </span>
+        </template>
+        <template #actions>
+          <el-button size="small" type="primary" :icon="Check" :loading="maintenanceSaving" @click="saveMaintenance">
+            保存
+          </el-button>
+        </template>
+
+        <div class="maintenance-row">
+          <div class="maintenance-text">
+            <span class="maintenance-label">开启站点维护提示</span>
+            <span class="maintenance-desc">开启后前台顶部显示「服务正在维护」提示条，卡片内也会标注维护状态。</span>
+          </div>
+          <el-switch v-model="maintenanceEnabled" />
+        </div>
+      </AdminSection>
     </div>
   </div>
 </template>
@@ -178,6 +200,8 @@ const PREVIEW_ROWS = [
 
 const themeStore = useThemeStore();
 const saving = ref(false);
+const maintenanceEnabled = ref(false);
+const maintenanceSaving = ref(false);
 const savedTheme = ref<Record<string, string>>({});
 const mock = reactive({ enabled: true, view: 'overview', keyword: '' });
 
@@ -254,6 +278,7 @@ const loadSettings = async () => {
     });
     theme.value = next;
     savedTheme.value = { ...next };
+    maintenanceEnabled.value = String(settings.maintenance_enabled || '') === '1';
   } catch (e) {
     ElMessage.error('加载设置失败');
   }
@@ -278,6 +303,18 @@ const saveTheme = async () => {
   }
 };
 
+const saveMaintenance = async () => {
+  maintenanceSaving.value = true;
+  try {
+    await updateSystemSettings({ maintenance_enabled: maintenanceEnabled.value ? '1' : '0' });
+    ElMessage.success(maintenanceEnabled.value ? '已开启维护模式' : '已关闭维护模式');
+  } catch (e) {
+    ElMessage.error('保存失败');
+  } finally {
+    maintenanceSaving.value = false;
+  }
+};
+
 const resetTheme = () => {
   TOKENS.forEach((token) => {
     theme.value[token.key] = '';
@@ -293,6 +330,34 @@ onMounted(() => {
 .page-subtitle {
   margin: 6px 0 0;
   font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 维护模式开关 */
+.maintenance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.maintenance-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.maintenance-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.maintenance-desc {
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--el-text-color-secondary);
 }
 

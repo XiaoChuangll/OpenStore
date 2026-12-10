@@ -131,7 +131,7 @@
           </div>
         </h3>
         <div class="apps-grid-container">
-          <div v-if="loading" class="apps-grid">
+          <div v-if="(loading || isMaintenance) && apps.length === 0" class="apps-grid">
             <div class="app-card skeleton-card" v-for="i in 12" :key="i">
               <el-skeleton animated>
                 <template #template>
@@ -214,7 +214,7 @@
           </div>
         </h3>
         <div class="apps-grid-container">
-          <div v-if="loading" class="apps-grid">
+          <div v-if="(loading || isMaintenance) && apps.length === 0" class="apps-grid">
             <div class="app-card skeleton-card" v-for="i in 12" :key="i">
               <el-skeleton animated>
                 <template #template>
@@ -277,6 +277,7 @@ import { getAppUpdates, getNewApps, getNewAppsByDateRange } from '../services/ap
 import AppCard from '../components/AppCard.vue';
 import UpdateSearchBox from '../components/UpdateSearchBox.vue';
 import { hmApi } from '../services/hm-api';
+import { isMaintenance } from '../services/upstream-status';
 
 defineOptions({
   name: 'UpdatesView'

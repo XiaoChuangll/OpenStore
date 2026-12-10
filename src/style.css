@@ -8,3 +8,13 @@
 @import './styles/tokens.css';
 @import './styles/element-plus.css';
 @import './styles/app.css';
+@import './styles/skeleton.css';
+
+/* ===== 全站：不出现加载转圈（各卡片用骨架承载加载态） ===== */
+.el-loading-mask .el-loading-spinner {
+  display: none !important;
+}
+
+.el-loading-mask {
+  background-color: transparent !important;
+}

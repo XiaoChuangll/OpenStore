@@ -4,8 +4,21 @@
     一行一个条目：排名 · 图标 · 名称 · 条形 · 数值 · 另一个指标（小字）。
     窄屏自动折成两行，不依赖旋转标签或缩放条。
   -->
-  <div v-loading="loading" class="rank-bar-list">
-    <ol class="rb-list">
+  <div class="rank-bar-list">
+    <!-- 加载中：骨架；已有数据时再用遮罩刷新 -->
+    <div v-if="loading && !sortedRows.length" class="rb-skeleton-list">
+      <el-skeleton v-for="i in 8" :key="`rb-sk-${i}`" animated>
+        <template #template>
+          <div class="rb-skeleton">
+            <el-skeleton-item variant="circle" class="rb-skeleton-icon" />
+            <el-skeleton-item variant="text" class="rb-skeleton-name" />
+            <el-skeleton-item variant="text" class="rb-skeleton-bar" />
+            <el-skeleton-item variant="text" class="rb-skeleton-value" />
+          </div>
+        </template>
+      </el-skeleton>
+    </div>
+    <ol v-else class="rb-list" v-loading="loading">
       <li
         v-for="(row, index) in sortedRows"
         :key="row.key"
@@ -104,6 +117,43 @@ const formatCount = (value: number) => {
 <style scoped>
 .rank-bar-list {
   min-height: 120px;
+}
+
+/* 加载骨架：一行一个占位，避免出现转圈遮罩 */
+.rb-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.rb-skeleton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rb-skeleton-icon {
+  width: 24px !important;
+  height: 24px !important;
+  flex-shrink: 0;
+}
+
+.rb-skeleton-name {
+  width: 30% !important;
+  height: 14px !important;
+  flex-shrink: 0;
+}
+
+.rb-skeleton-bar {
+  flex: 1;
+  height: 8px !important;
+}
+
+.rb-skeleton-value {
+  width: 56px !important;
+  height: 14px !important;
+  flex-shrink: 0;
 }
 
 .rb-list {

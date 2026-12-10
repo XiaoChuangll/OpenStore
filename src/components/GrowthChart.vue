@@ -4,6 +4,7 @@
       <div class="card-header">
         <div class="header-left">
           <span class="card-title" :class="{ 'title-link': route.path !== '/rank/growth' }" @click="goToRank">应用下载增长对比</span>
+          <MaintenanceTag />
           <el-select v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }" @change="fetchData">
             <el-option label="10条" :value="10" />
             <el-option label="20条" :value="20" />
@@ -34,7 +35,18 @@
         </div>
       </div>
     </template>
-    <div v-if="viewMode === 'chart'" ref="chartRef" class="chart-box"></div>
+    <div v-if="viewMode === 'chart'" class="chart-wrap">
+      <div ref="chartRef" class="chart-box"></div>
+      <!-- 加载中：柱状骨架占端图表位置，不再是空块 -->
+      <div v-if="loading && !listRows.length" class="chart-skeleton" aria-hidden="true">
+        <span
+          v-for="i in 12"
+          :key="`cs-${i}`"
+          class="chart-skeleton-bar"
+          :style="{ height: `${26 + ((i * 9) % 48)}%` }"
+        ></span>
+      </div>
+    </div>
     <template v-else>
       <div ref="listWrapRef">
         <RankBarList :rows="visibleRows" :tone="listTone" @select="openApp" />
@@ -63,6 +75,7 @@ import { useRouter, useRoute } from 'vue-router';
 import * as echarts from 'echarts';
 import { TrendCharts, List } from '@element-plus/icons-vue';
 import RankBarList from './RankBarList.vue';
+import MaintenanceTag from './MaintenanceTag.vue';
 import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
 import { selectWidthOf } from '../utils/select-width';
@@ -288,11 +301,14 @@ const initChart = () => {
   });
 };
 
+const loading = ref(false);
+
 const updateChart = () => {
   initChart();
 };
 
 const fetchData = async () => {
+  loading.value = true;
   try {
     let apps = [];
     try {
@@ -365,6 +381,8 @@ const fetchData = async () => {
     initChart();
   } catch (error) {
     console.error('Failed to fetch growth data:', error);
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -486,6 +504,8 @@ onUnmounted(() => {
   width: 100%;
   height: 300px;
 }
+
+/* 图表骨架样式见 styles/skeleton.css */
 
 @media (max-width: 768px) {
   /*

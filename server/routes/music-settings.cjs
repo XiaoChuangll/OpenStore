@@ -157,6 +157,14 @@ router.get('/api/settings/theme', (req, res) => {
   });
 });
 
+// Public: 维护模式（后台手动开关，前台据此展示维护状态）
+router.get('/api/settings/maintenance', (req, res) => {
+  db.get(`SELECT value FROM system_settings WHERE key = 'maintenance_enabled'`, [], (err, row) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ enabled: !!row && String(row.value) === '1' });
+  });
+});
+
 // Admin: Get all settings
 router.get('/api/admin/settings', requireAuth, (req, res) => {
   db.all(`SELECT * FROM system_settings`, [], (err, rows) => {
