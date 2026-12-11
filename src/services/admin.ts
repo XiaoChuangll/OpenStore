@@ -912,12 +912,13 @@ export interface FreshnessItem {
   extra?: Record<string, number | null>;
 }
 
-/** 页面访问条目：哪个页面最近被访问、近 30 天访问了多少次 */
+/** 页面访问条目：哪个页面最近被访问、近 30 天 / 近 30 分钟各访问了多少次 */
 export interface PageVisitItem {
   key: string;
   path: string;
   label: string;
   visits: number;
+  recentVisits?: number;
   ageSeconds: number | null;
   last: string | null;
 }

@@ -37,13 +37,13 @@
           </div>
           <div v-if="!isBundled(index) || bundleOpen" class="freshness-meta">
             <span>{{ item.last ? formatTime(item.last) : '暂无访问' }}</span>
-            <span>{{ item.visits.toLocaleString('zh-CN') }} 次访问</span>
+            <span>近 30 分钟 {{ visitCount(item).toLocaleString('zh-CN') }} 次</span>
           </div>
         </div>
       </template>
     </div>
 
-    <p v-if="!orderedPages.length && !loading && !error" class="freshness-empty">最近 30 分钟没有页面访问</p>
+    <p v-if="!orderedPages.length && !loading && !error" class="freshness-empty">暂无页面访问记录</p>
 
     <p v-if="error" class="freshness-error">{{ error }}</p>
   </el-card>
@@ -95,31 +95,49 @@ const statusOf = (item: PageVisitItem): 'fresh' | 'aging' | 'stale' | 'neutral' 
 
 const statusClass = (item: PageVisitItem) => `is-${statusOf(item)}`;
 
-/** 只保留最近 30 分钟访问过的页面，并按最近访问时间从新到旧排 */
+/** 近 30 分钟窗口 + 面板至少展示的条数 */
 const RECENT_VISIT_SECONDS = 30 * 60;
-const recentPages = computed(() =>
-  pages.value
-    .filter((page) => page.ageSeconds !== null && page.ageSeconds <= RECENT_VISIT_SECONDS)
-    .sort((a, b) => (a.ageSeconds ?? 0) - (b.ageSeconds ?? 0))
-);
+const TARGET_ROWS = 8;
+
+const isFresh = (item: PageVisitItem) =>
+  item.ageSeconds !== null && item.ageSeconds <= RECENT_VISIT_SECONDS;
+
+const byAge = (a: PageVisitItem, b: PageVisitItem) => (a.ageSeconds ?? 0) - (b.ageSeconds ?? 0);
+
+/**
+ * 先取近 30 分钟内访问过的页面；
+ * 不足 TARGET_ROWS 条时，用「更早但最近访问过」的页面补足，避免面板只剩两三行。
+ */
+const recentPages = computed(() => {
+  const fresh = pages.value.filter(isFresh).sort(byAge);
+  if (fresh.length >= TARGET_ROWS) return fresh;
+  const fallback = pages.value
+    .filter((page) => page.ageSeconds !== null && !isFresh(page))
+    .sort(byAge)
+    .slice(0, TARGET_ROWS - fresh.length);
+  return [...fresh, ...fallback];
+});
+
+/** 数量统一用「近 30 分钟」窗口内的次数（补位的旧页面自然是 0 次） */
+const visitCount = (item: PageVisitItem) => item.recentVisits ?? 0;
 
 /** 进度条表示访问量占比（相对访问最多的那个页面） */
-const maxVisits = computed(() => Math.max(1, ...recentPages.value.map((page) => page.visits)));
+const maxVisits = computed(() => Math.max(1, ...recentPages.value.map(visitCount)));
 
 const barWidth = (item: PageVisitItem) => {
-  return `${Math.max(4, Math.round((item.visits / maxVisits.value) * 100))}%`;
+  return `${Math.max(4, Math.round((visitCount(item) / maxVisits.value) * 100))}%`;
 };
 
 /** 窄屏时按访问量倒序，好把「进度条较少」的排在后面打包起来 */
 const orderedPages = computed(() =>
-  compact.value ? [...recentPages.value].sort((a, b) => b.visits - a.visits) : recentPages.value
+  compact.value ? [...recentPages.value].sort((a, b) => visitCount(b) - visitCount(a)) : recentPages.value
 );
 
 /** 单独展示的条数：进度条够长的留着自己一行，其余打包（至少留 KEEP_ROWS 条） */
 const primaryCount = computed(() => {
   const total = orderedPages.value.length;
   if (!compact.value || total <= KEEP_ROWS + 2) return total;
-  const bigBars = orderedPages.value.filter((item) => item.visits / maxVisits.value >= SMALL_BAR_RATIO).length;
+  const bigBars = orderedPages.value.filter((item) => visitCount(item) / maxVisits.value >= SMALL_BAR_RATIO).length;
   return Math.min(Math.max(bigBars, KEEP_ROWS), total - 2);
 });
 
@@ -131,7 +149,7 @@ const bundledPages = computed(() => orderedPages.value.slice(primaryCount.value)
 const showBundleHead = (index: number) => bundledPages.value.length > 0 && index === primaryCount.value;
 
 const metaTitle = (item: PageVisitItem) =>
-  `${item.last ? formatTime(item.last) : '暂无访问'} · 近 30 天共 ${item.visits.toLocaleString('zh-CN')} 次访问`;
+  `${item.last ? formatTime(item.last) : '暂无访问'} · 近 30 分钟 ${visitCount(item).toLocaleString('zh-CN')} 次访问`;
 
 const formatAge = (seconds: number | null) => {
   if (seconds === null) return '—';

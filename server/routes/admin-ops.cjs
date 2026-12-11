@@ -106,18 +106,20 @@ module.exports = ({ collectPerfCheckRoutes }) => {
       }
     ];
 
-    // 页面访问：按前台页面聚合最近一次访问（90 天内）与近 30 天访问量
+    // 页面访问：按前台页面聚合最近一次访问（90 天内）、近 30 天访问量与近 30 分钟访问量
     const pageRows = await new Promise((resolve) => {
       db.all(
         `SELECT path,
                 MAX(timestamp) AS last,
                 SUM(CASE WHEN timestamp >= datetime('now', '-30 days') THEN 1 ELSE 0 END) AS visits,
+                SUM(CASE WHEN timestamp >= datetime('now', '-30 minutes') THEN 1 ELSE 0 END) AS recentVisits,
                 (julianday('now') - julianday(MAX(timestamp))) * 86400 AS age
          FROM visitors
          WHERE timestamp >= datetime('now', '-90 days')
+           AND path NOT LIKE '/admin%'
          GROUP BY path
-         ORDER BY visits DESC, last DESC
-         LIMIT 120`,
+         ORDER BY last DESC
+         LIMIT 200`,
         [],
         (err, list) => resolve(err ? [] : list || [])
       );
@@ -134,21 +136,24 @@ module.exports = ({ collectPerfCheckRoutes }) => {
           path: key,
           label: PAGE_LABELS[key] || key,
           visits: Number(row.visits) || 0,
+          recentVisits: Number(row.recentVisits) || 0,
           ageSeconds: key === '/' && !row.last ? 0 : age,
           last: row.last || null
         });
         return;
       }
       previous.visits += Number(row.visits) || 0;
+      previous.recentVisits += Number(row.recentVisits) || 0;
       if (age !== null && (previous.ageSeconds === null || age < previous.ageSeconds)) {
         previous.ageSeconds = age;
         previous.last = row.last || previous.last;
       }
     });
 
+    // 面板只看最近 30 分钟有访问的页面：这里按最近访问时间排序，多给一些让前端筛
     const pages = [...pageMap.values()]
-      .sort((a, b) => b.visits - a.visits)
-      .slice(0, 8);
+      .sort((a, b) => (a.ageSeconds ?? Number.MAX_SAFE_INTEGER) - (b.ageSeconds ?? Number.MAX_SAFE_INTEGER))
+      .slice(0, 40);
 
     res.json({ success: true, now: new Date(now).toISOString(), items, pages });
   });
