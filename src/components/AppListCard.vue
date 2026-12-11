@@ -15,7 +15,7 @@
     </template>
 
     <!-- 搜索条件：折叠状态也一直显示，这就是这张卡片的主体 -->
-    <section class="search-panel">
+    <section ref="searchPanelRef" class="search-panel">
       <!--
         主搜索：一整条胶囊 —— 类型下拉 + 分隔线 + 关键词输入（内嵌"搜索"按钮）。
         和维护方式一致：整条一起获得焦点高亮，窄屏也不会被拆成两段。
@@ -92,6 +92,7 @@
       <div
         v-if="loading && !apps.length"
         :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]"
+        :style="listWidthStyle"
       >
         <div v-for="i in pageSize" :key="`skeleton-${i}`" class="mobile-app-card skeleton-app-card">
           <el-skeleton animated>
@@ -107,7 +108,12 @@
           </el-skeleton>
         </div>
       </div>
-      <div v-else :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]" v-loading="loading">
+      <div
+        v-else
+        :class="['mobile-apps-grid', { 'desktop-grid': !isMobile }]"
+        :style="listWidthStyle"
+        v-loading="loading"
+      >
       <div 
         v-for="(app, index) in apps" 
         :key="app.id || index" 
@@ -128,8 +134,16 @@
           <div class="mobile-card-content">
             <div class="mobile-card-header-row">
               <span class="mobile-app-name">{{ app.name }}</span>
+              <el-tag
+                effect="plain"
+                size="small"
+                class="clickable-tag category-tag"
+                @click.stop="handleSearchByKind(app.kind_name)"
+              >
+                {{ app.kind_name }}
+              </el-tag>
             </div>
-            
+
             <div class="mobile-tags-row">
               <div class="developer-tag-wrapper">
                 <el-tag 
@@ -142,14 +156,6 @@
                   {{ app.developer_name }}
                 </el-tag>
               </div>
-              <el-tag 
-                effect="plain" 
-                size="small" 
-                class="clickable-tag category-tag"
-                @click.stop="handleSearchByKind(app.kind_name)"
-              >
-                {{ app.kind_name }}
-              </el-tag>
             </div>
           </div>
         </div>
@@ -245,6 +251,25 @@ const updateWidth = () => {
 
 const isMobile = computed(() => windowWidth.value <= 768);
 const pagerCount = computed(() => (isMobile.value ? 5 : 7));
+
+/**
+ * 列表容器宽度跟随搜索区实际宽度（而不是写死或靠百分比猜）：
+ * 搜索区是自己渲染的，量它的 getBoundingClientRect 最准，两边必定齐平。
+ */
+const searchPanelRef = ref<HTMLElement | null>(null);
+const listWidth = ref(0);
+let widthObserver: ResizeObserver | null = null;
+
+const listWidthStyle = computed(() =>
+  listWidth.value > 0 ? { width: `${listWidth.value}px`, maxWidth: '100%' } : undefined
+);
+
+const syncListWidth = () => {
+  const el = searchPanelRef.value;
+  if (!el) return;
+  const width = Math.round(el.getBoundingClientRect().width);
+  if (width > 0) listWidth.value = width;
+};
 
 const searchOptions = [
   { label: '应用名', value: 'name' },
@@ -372,15 +397,28 @@ onMounted(() => {
   window.addEventListener('resize', updateWidth);
   // 默认就是展开状态，进页面直接拉列表
   fetchApps();
+  // 量一次搜索区宽度，并在它变化时同步（折叠/展开、旋转屏幕、字体缩放都覆盖）
+  syncListWidth();
+  if (searchPanelRef.value) {
+    widthObserver = new ResizeObserver(syncListWidth);
+    widthObserver.observe(searchPanelRef.value);
+  }
 });
 
 onUnmounted(() => {
+  widthObserver?.disconnect();
   if (searchTimer) window.clearTimeout(searchTimer);
   window.removeEventListener('resize', updateWidth);
 });
 </script>
 
 <style scoped>
+/* 本组件统一 border-box：元素自己有 padding 时不会再被撑出父容器（搜索框和卡片才能同宽） */
+.app-list-card,
+.app-list-card * {
+  box-sizing: border-box;
+}
+
 .app-list-card {
   margin-bottom: 20px;
 }
@@ -433,17 +471,15 @@ onUnmounted(() => {
 .collapsible-wrapper.is-collapsed {
   grid-template-rows: 0fr;
   opacity: 0;
+  /* 收起的裁剪交给外层：iOS Safari 不支持 overflow-clip-margin，
+     列表自己 overflow: clip 会把卡片阴影硬切成一条边 */
+  overflow: hidden;
 }
 
-/* 折叠动画需要在 0fr 时裁剪内容；用 clip + clip-margin 让展开时卡片阴影不被剪掉 */
 .list-body {
   min-height: 0;
-  overflow: clip;
-  overflow-clip-margin: 24px;
 }
-.collapsible-wrapper.is-collapsed .list-body {
-  overflow-clip-margin: 0;
-}
+
 /* ===== 搜索区：折叠时露出的就是这一块 ===== */
 .search-panel {
   display: flex;
@@ -677,6 +713,9 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 12px;
   padding: 8px 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .desktop-grid {
@@ -684,11 +723,17 @@ onUnmounted(() => {
   grid-template-columns: repeat(2, 1fr);
   gap: 16px;
   padding: 16px 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .mobile-app-card {
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   background: var(--el-bg-color);
@@ -725,9 +770,23 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.mobile-app-card:hover {
-  border-color: var(--el-border-color);
-  box-shadow: var(--card-shadow-hover);
+/*
+ * 阴影按设备能力适配，而不是一刀切取消：
+ * - 鼠标设备：hover 时浮起
+ * - 触屏设备：没有 hover，改成按下（:active）时浮起，手指抬起即恢复，不会像 iOS 那样把 :hover 卡住
+ */
+@media (hover: hover) and (pointer: fine) {
+  .mobile-app-card:hover {
+    border-color: var(--el-border-color);
+    box-shadow: var(--card-shadow-hover);
+  }
+}
+
+@media (hover: none) {
+  .mobile-app-card:active {
+    border-color: var(--el-border-color);
+    box-shadow: var(--card-shadow-hover);
+  }
 }
 
 .mobile-card-top {
@@ -773,17 +832,22 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   position: relative;
   z-index: 1;
 }
 
 .mobile-card-header-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .mobile-app-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: 600;
   font-size: 15px;
   color: var(--el-text-color-primary);
@@ -801,26 +865,41 @@ onUnmounted(() => {
 }
 
 .developer-tag-wrapper {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   justify-content: flex-start;
 }
 
 .developer-tag {
-  max-width: 100%;
+  /* 固定最大宽度：开发者名再长也只会省略，不会把卡片撑宽 */
+  max-width: 160px;
+  overflow: hidden;
 }
 
+/* el-tag 内部是 flex 子项，必须 block + overflow 才能让省略号生效 */
 :deep(.developer-tag .el-tag__content) {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  display: inline-block;
-  vertical-align: bottom;
 }
 
 .category-tag {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+}
+
+:deep(.category-tag .el-tag__content) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mobile-meta-row {

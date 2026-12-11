@@ -358,16 +358,33 @@ const scrollToSection = (key: string) => {
 };
 
 let anchorRaf = 0;
+/**
+ * 中线法（主流 scroll-spy 做法）：
+ * 在可视区域（扣掉固定顶栏）的正中画一条水平线，取「顶部已经越过这条线」的最后一个板块作为当前项。
+ * 比「谁先越过顶栏阈值」稳定：板块高度差别很大时也不会在长板块里被下一个板块抢走。
+ */
 const updateActiveAnchor = () => {
   anchorRaf = 0;
   if (!anchorItems.value.length) return;
-  const threshold = scrollOffset() + 24;
-  let current = anchorItems.value[0].key;
+  const viewTop = scrollOffset();
+  const viewBottom = window.innerHeight;
+  if (viewBottom <= viewTop) return;
+
+  const line = viewTop + (viewBottom - viewTop) / 2;
+
+  let current = '';
   for (const item of anchorItems.value) {
     const el = document.getElementById(`home-section-${item.key}`);
-    if (el && el.getBoundingClientRect().top <= threshold) current = item.key;
+    if (!el) continue;
+    if (el.getBoundingClientRect().top <= line) current = item.key;
   }
-  activeAnchor.value = current;
+
+  // 滚到页面底部时最后一个板块可能还没越过中线，直接兜到它
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  if (atBottom) current = anchorItems.value[anchorItems.value.length - 1].key;
+
+  if (current) activeAnchor.value = current;
+  else if (!activeAnchor.value) activeAnchor.value = anchorItems.value[0].key;
 };
 
 const onAnchorScroll = () => {
