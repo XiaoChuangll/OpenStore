@@ -14,7 +14,7 @@ import { waitForRouteChange } from './utils/route-change';
 import { goBackOrHome } from './utils/route-scroll';
 import { morphNavigate } from './utils/player-morph';
 import {
-  Moon, Sunny, ArrowLeft, Compass, Refresh, Collection, Close, Monitor, Edit,
+  Moon, Sunny, ArrowLeft, Compass, Refresh, Collection, Close, Edit,
   InfoFilled, CaretRight, Document, Grid, Trophy, TrendCharts, Histogram, Connection,
   DataAnalysis, Star, Medal, WarningFilled,
 } from '@element-plus/icons-vue';
@@ -189,10 +189,7 @@ const syncViewport = () => {
   isDesktopViewport.value = window.innerWidth > 768;
 };
 
-const themeIcon = computed(() => {
-  if (themeStore.preference === 'auto') return Monitor;
-  return themeStore.isDark ? Moon : Sunny;
-});
+const themeIcon = computed(() => (themeStore.isDark ? Moon : Sunny));
 
 const activeIcon = computed(() => {
   switch (route.path) {
@@ -377,7 +374,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
         @command="handleAdminCommand"
       >
         <div class="rail-brand rail-brand--clickable" role="button" tabindex="0">
-          <span class="rail-brand-mark"><BrandMark :size="20" /></span>
+          <span class="rail-brand-mark"><img src="/favicon.svg" alt="" class="rail-brand-logo" /></span>
           <span class="rail-brand-name">OpenStore</span>
         </div>
         <template #dropdown>
@@ -396,7 +393,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
         @keydown.enter.prevent="goAdminLogin"
         @keydown.space.prevent="goAdminLogin"
       >
-        <span class="rail-brand-mark"><BrandMark :size="20" /></span>
+        <span class="rail-brand-mark"><img src="/favicon.svg" alt="" class="rail-brand-logo" /></span>
         <span class="rail-brand-name">OpenStore</span>
       </div>
 
@@ -459,6 +456,16 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
           <el-icon :size="16"><Edit /></el-icon>
           <span>投稿</span>
         </button>
+        <!-- 深浅切换：点击切换，图标跟着状态变 -->
+        <button
+          type="button"
+          class="rail-theme"
+          :aria-label="themeStore.isDark ? '切换为浅色模式' : '切换为深色模式'"
+          :title="themeStore.isDark ? '切换为浅色模式' : '切换为深色模式'"
+          @click="handleThemeToggle"
+        >
+          <el-icon :size="16"><component :is="themeIcon" /></el-icon>
+        </button>
       </div>
     </aside>
 
@@ -511,7 +518,14 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
       </div>
 
       <div class="header-right">
-        <el-button v-if="!isPlayerPage" :icon="themeIcon" circle @click="handleThemeToggle" />
+        <el-button
+          v-if="!isPlayerPage"
+          class="header-theme-toggle"
+          :class="{ 'is-admin': isAdminRoute }"
+          :icon="themeIcon"
+          circle
+          @click="handleThemeToggle"
+        />
       </div>
     </el-header>
 
@@ -714,17 +728,15 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 .rail-brand-mark {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
   flex: none;
   display: grid;
   place-items: center;
-  color: #fff;
-  background: #1d1d1f;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
-html.dark .rail-brand-mark {
-  background: #2a2a2a;
+.rail-brand-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .rail-brand-name {
@@ -886,8 +898,32 @@ html.dark .rail-brand-mark {
   border-top: 1px solid var(--el-border-color);
   flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
+}
+
+.rail-footer .rail-action {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.rail-theme {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.rail-theme:hover {
+  background: var(--el-fill-color);
+  color: var(--el-text-color-primary);
 }
 
 .rail-action {
@@ -913,6 +949,14 @@ html.dark .rail-brand-mark {
 
 /* 侧栏可见时，顶栏与内容整体右移；桌面端隐藏顶栏品牌，避免与侧栏品牌重复 */
 @media (min-width: 769px) {
+  /* 桌面端深浅切换在侧栏底部，顶栏这个只留给窄屏 */
+  .header-theme-toggle {
+    display: none;
+  }
+  /* 后台页面没有前台侧栏，顶栏保留一个切换按钮 */
+  .header-theme-toggle.is-admin {
+    display: inline-flex;
+  }
   .layout-container.has-rail .header {
     margin-left: 236px;
   }

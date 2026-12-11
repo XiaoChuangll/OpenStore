@@ -22,7 +22,7 @@ export interface TechStackItem {
 export type SocialIconName =
   | 'link' | 'mail' | 'chat' | 'doc' | 'video' | 'home' | 'star' | 'user'
   | 'github' | 'x' | 'telegram' | 'youtube' | 'wechat' | 'qq'
-  | 'bilibili' | 'weibo' | 'douyin' | 'discord' | 'reddit';
+  | 'bilibili' | 'weibo' | 'douyin' | 'coolapk' | 'discord' | 'reddit';
 
 /** 自动取值的入口：地址/文字由当前配置决定，不用手填 */
 export type SocialAutoKind = 'stars' | 'repo' | 'author';
@@ -70,6 +70,7 @@ export const SOCIAL_ICON_OPTIONS: { value: SocialIconName; label: string }[] = [
   { value: 'bilibili', label: '哔哩哔哩' },
   { value: 'weibo', label: '微博' },
   { value: 'douyin', label: '抖音' },
+  { value: 'coolapk', label: '酷安' },
   { value: 'wechat', label: '微信' },
   { value: 'qq', label: 'QQ' },
   { value: 'discord', label: 'Discord' },

@@ -37,11 +37,13 @@
           </div>
           <div v-if="!isBundled(index) || bundleOpen" class="freshness-meta">
             <span>{{ item.last ? formatTime(item.last) : '暂无访问' }}</span>
-            <span>近 30 天 {{ item.visits.toLocaleString('zh-CN') }} 次</span>
+            <span>{{ item.visits.toLocaleString('zh-CN') }} 次访问</span>
           </div>
         </div>
       </template>
     </div>
+
+    <p v-if="!orderedPages.length && !loading && !error" class="freshness-empty">最近 30 分钟没有页面访问</p>
 
     <p v-if="error" class="freshness-error">{{ error }}</p>
   </el-card>
@@ -93,8 +95,16 @@ const statusOf = (item: PageVisitItem): 'fresh' | 'aging' | 'stale' | 'neutral' 
 
 const statusClass = (item: PageVisitItem) => `is-${statusOf(item)}`;
 
+/** 只保留最近 30 分钟访问过的页面，并按最近访问时间从新到旧排 */
+const RECENT_VISIT_SECONDS = 30 * 60;
+const recentPages = computed(() =>
+  pages.value
+    .filter((page) => page.ageSeconds !== null && page.ageSeconds <= RECENT_VISIT_SECONDS)
+    .sort((a, b) => (a.ageSeconds ?? 0) - (b.ageSeconds ?? 0))
+);
+
 /** 进度条表示访问量占比（相对访问最多的那个页面） */
-const maxVisits = computed(() => Math.max(1, ...pages.value.map((page) => page.visits)));
+const maxVisits = computed(() => Math.max(1, ...recentPages.value.map((page) => page.visits)));
 
 const barWidth = (item: PageVisitItem) => {
   return `${Math.max(4, Math.round((item.visits / maxVisits.value) * 100))}%`;
@@ -102,7 +112,7 @@ const barWidth = (item: PageVisitItem) => {
 
 /** 窄屏时按访问量倒序，好把「进度条较少」的排在后面打包起来 */
 const orderedPages = computed(() =>
-  compact.value ? [...pages.value].sort((a, b) => b.visits - a.visits) : pages.value
+  compact.value ? [...recentPages.value].sort((a, b) => b.visits - a.visits) : recentPages.value
 );
 
 /** 单独展示的条数：进度条够长的留着自己一行，其余打包（至少留 KEEP_ROWS 条） */
@@ -121,7 +131,7 @@ const bundledPages = computed(() => orderedPages.value.slice(primaryCount.value)
 const showBundleHead = (index: number) => bundledPages.value.length > 0 && index === primaryCount.value;
 
 const metaTitle = (item: PageVisitItem) =>
-  `${item.last ? formatTime(item.last) : '暂无访问'} · 近 30 天 ${item.visits.toLocaleString('zh-CN')} 次`;
+  `${item.last ? formatTime(item.last) : '暂无访问'} · 近 30 天共 ${item.visits.toLocaleString('zh-CN')} 次访问`;
 
 const formatAge = (seconds: number | null) => {
   if (seconds === null) return '—';
@@ -360,5 +370,11 @@ onBeforeUnmount(() => {
   margin: 12px 0 0;
   font-size: 12px;
   color: var(--el-color-danger);
+}
+
+.freshness-empty {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
 }
 </style>

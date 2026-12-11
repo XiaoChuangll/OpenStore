@@ -22,26 +22,10 @@
       ></div>
     </el-card>
 
-    <!-- 联系我们：单独的卡片（以前贴在页面头部底部，后台可单独排序 / 隐藏） -->
-    <el-card v-if="socialLinks.length" class="about-card is-full" :style="cardStyle('social')">
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">联系我们</span>
-        </div>
-      </template>
-      <AboutSocialLinks
-        :links="socialLinks"
-        :author-name="aboutData.author_name"
-        :author-github="aboutData.author_github"
-        :repo-name="repoName"
-        :repo-stars="repoStars"
-      />
-    </el-card>
-
     <el-card class="about-card is-half" :style="cardStyle('author')">
       <template #header>
         <div class="card-header">
-          <span class="card-title">关于作者</span>
+          <span class="card-title">关于项目</span>
         </div>
       </template>
       <div class="info-list">
@@ -106,7 +90,13 @@
       <p v-else class="empty-tip">暂未配置技术栈</p>
     </el-card>
 
-    <el-card v-if="contributors.length" class="about-card is-full" :style="cardStyle('contributors')">
+    <!-- 鸣谢 + 联系我们：固定并排成一行（顺序跟随后台的「鸣谢」配置） -->
+    <div
+      v-if="contributors.length || socialLinks.length"
+      class="about-card-pair is-full"
+      :style="cardStyle('contributors')"
+    >
+    <el-card v-if="contributors.length" class="about-card">
       <template #header>
         <div class="card-header">
           <span class="card-title">鸣谢</span>
@@ -138,6 +128,39 @@
         </a>
       </div>
     </el-card>
+
+    <el-card v-if="socialLinks.length" class="about-card">
+      <template #header>
+        <div class="card-header">
+          <span class="card-title">联系我们</span>
+        </div>
+      </template>
+      <div class="contact-body">
+        <AboutSocialLinks
+          :links="socialLinks"
+          :author-name="aboutData.author_name"
+          :author-github="aboutData.author_github"
+          :repo-name="repoName"
+          :repo-stars="repoStars"
+        />
+        <!-- 右半边：MeoW 订阅入口 -->
+        <a
+          class="meow-sub"
+          :class="{ 'is-static': !MEOW_SUBSCRIBE_URL }"
+          :href="MEOW_SUBSCRIBE_URL || undefined"
+          :target="MEOW_SUBSCRIBE_URL ? '_blank' : undefined"
+          :rel="MEOW_SUBSCRIBE_URL ? 'noopener' : undefined"
+        >
+          <img class="meow-icon" :src="MEOW_SUBSCRIBE_ICON" alt="" loading="lazy" />
+          <span class="meow-text">
+            <span class="meow-title">MeoW 订阅</span>
+            <span class="meow-desc">订阅后第一时间收到更新</span>
+          </span>
+          <span class="meow-arrow">→</span>
+        </a>
+      </div>
+    </el-card>
+    </div>
 
     <el-card class="about-card is-full" :style="cardStyle('changelogs')">
       <template #header>
@@ -490,6 +513,11 @@ const techStack = computed<TechStackItem[]>(() => {
 /** 联系我们：后台清了就退回作者的 GitHub / 仓库地址，避免 Hero 底部整块消失 */
 /** 后台配置了什么就显示什么（自动项由 AboutHero 按当前配置解析） */
 const socialLinks = computed<SocialLinkItem[]>(() => normalizeSocialLinks(aboutData.value.social_links));
+
+/** MeoW 订阅入口：图标 + 跳转链接（链接未配置时只做展示，不跳转） */
+const MEOW_SUBSCRIBE_ICON =
+  'https://appimg-drcn.dbankcdn.com/application/icon144/phone/17647c6cd981438eb362fe8410f9d3a9.webp';
+const MEOW_SUBSCRIBE_URL = 'https://meow.chuckfang.com/?channelId=5b5a8965f93046058a2a052e1f5164f4';
 
 const repoName = computed(() => (aboutData.value.github_repo ? getRepoName(aboutData.value.github_repo) : ''));
 
@@ -1030,6 +1058,104 @@ onUnmounted(() => {
 .about-card {
   border-radius: 14px;
   margin: 0;
+}
+
+/* 鸣谢 + 联系我们：同一整宽行内并排，卡片等高 */
+.about-card-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 768px) {
+  .about-card-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 联系我们：社交按钮靠左，MeoW 订阅靠右，一行排开 */
+.contact-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.meow-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.meow-sub:hover {
+  border-color: var(--el-color-primary);
+  background: var(--el-fill-color-light);
+}
+
+.meow-sub.is-static {
+  cursor: default;
+}
+
+.meow-sub.is-static:hover {
+  border-color: var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+
+.meow-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  flex: none;
+  object-fit: cover;
+}
+
+.meow-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meow-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.meow-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meow-arrow {
+  margin-left: auto;
+  flex: none;
+  color: var(--el-text-color-placeholder);
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+
+.meow-sub:hover .meow-arrow {
+  color: var(--el-color-primary);
+  transform: translateX(2px);
+}
+
+@media (max-width: 768px) {
+  .contact-body {
+    gap: 10px;
+  }
 }
 
 .about-card :deep(.el-card__header) {

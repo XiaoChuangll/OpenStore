@@ -29,10 +29,14 @@ const PAGE_LABELS = {
   '/music': '音乐',
   '/dashboard': '应用详情',
   '/system-status': '系统状态',
+  '/invite-test': '邀测',
   '/rank/total': '总下载榜',
   '/rank/growth': '下载增长榜',
   '/rank/history': '历史榜单',
-  '/rank/non-huawei': '非华为榜单'
+  '/rank/non-huawei': '非华为榜单',
+  '/rank/category': '分类榜',
+  '/rank/rating': '评分榜',
+  '/rank/reputation': '口碑榜'
 };
 
 const normalizeVisitorPath = (rawPath) => {

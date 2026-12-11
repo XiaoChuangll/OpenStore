@@ -1103,9 +1103,8 @@ const handleSwitchTab = (tabName: any) => {
   }
 
   .admin-sidebar {
-    /* 与全站顶栏一致的滚动联动参数：模糊半径 12–20px、过渡带高度 8–15px */
+    /* 与全站顶栏一致的滚动联动参数：模糊半径 12–20px */
     --topnav-blur: 16px;
-    --topnav-fade: 12px;
     position: sticky;
     /* 吸顶时和全站顶栏留 10px 间隙，不要贴在一起 */
     top: 70px;
@@ -1116,7 +1115,7 @@ const handleSwitchTab = (tabName: any) => {
     overflow: visible;
     z-index: 20;
     /* 悬浮条：左右各外扩 10px，让里面的分类胶囊依旧和下方卡片对齐 */
-    margin: 0 -10px 10px;
+    margin: 0 0 10px;
     /* 上下内边距一致，胶囊在条里严格居中 */
     padding: 7px 10px;
     border: 1px solid transparent;
@@ -1134,42 +1133,17 @@ const handleSwitchTab = (tabName: any) => {
 
   /* 内容滚进这条顶栏区域：变成一块悬浮毛玻璃，而不是一块方角底色把内容硬切开 */
   .admin-sidebar.is-scrolled {
-    background-color: color-mix(in srgb, var(--el-bg-color) 72%, transparent);
+    background-color: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
     border-color: var(--el-border-color-lighter);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
     -webkit-backdrop-filter: blur(var(--topnav-blur)) saturate(140%);
     backdrop-filter: blur(var(--topnav-blur)) saturate(140%);
-  }
-
-  /* 顶栏下方 8–15px 的渐隐过渡带：从完全透明到轻微模糊，和内容自然衔接 */
-  .admin-sidebar::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    height: var(--topnav-fade);
-    pointer-events: none;
-    opacity: 0;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
-    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
-    transition: opacity 300ms ease-out;
-  }
-
-  .admin-sidebar.is-scrolled::after {
-    opacity: 1;
   }
 
   /* 不支持 backdrop-filter 的内核：退回纯色背景 */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .admin-sidebar.is-scrolled {
       background-color: var(--el-bg-color-page);
-    }
-
-    .admin-sidebar::after {
-      display: none;
     }
   }
 

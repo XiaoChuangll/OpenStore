@@ -190,6 +190,7 @@
         v-for="card in visibleHomeCards"
         :is="HOME_SECTIONS[card.key]"
         :key="card.key"
+        :id="`home-section-${card.key}`"
         v-show="homeTab === 'home'"
         class="home-section"
         :rank-variant="card.rankVariant"
@@ -197,6 +198,21 @@
         :active="card.key === 'topic-spotlight' ? homeTab === 'home' : undefined"
       />
     </section>
+
+    <!-- 右侧快速导航：跳到本页各个卡片 -->
+    <nav v-if="homeTab === 'home' && anchorItems.length > 1" class="home-anchor-nav">
+      <button
+        v-for="item in anchorItems"
+        :key="item.key"
+        type="button"
+        class="anchor-item"
+        :class="{ 'is-active': activeAnchor === item.key }"
+        @click="scrollToSection(item.key)"
+      >
+        <span class="anchor-label">{{ item.label }}</span>
+        <span class="anchor-dot"></span>
+      </button>
+    </nav>
   </main>
 </template>
 
@@ -307,6 +323,66 @@ const cacheHomeCards = (value: HomeCardConfig[]) => {
 const homeCardsReady = ref(false);
 /** 首屏渲染用的板块列表：配置没就绪就是空的 */
 const visibleHomeCards = computed(() => (homeCardsReady.value ? homeCards.value : []));
+
+/** 右侧快速导航：跟着首页卡片的顺序生成 */
+const ANCHOR_LABELS: Record<string, string> = {
+  'system-status': '系统状态',
+  overview: '市场概览',
+  'topic-spotlight': '专题推荐',
+  'rank-overview': '榜单图表',
+  'chart-distribution': '数据分布',
+  'app-list': '应用搜索'
+};
+
+const anchorItems = computed(() =>
+  visibleHomeCards.value
+    .filter((card) => ANCHOR_LABELS[card.key])
+    .map((card) => ({ key: card.key, label: ANCHOR_LABELS[card.key] }))
+);
+
+const activeAnchor = ref('');
+
+/** 顶栏是 fixed 的，滚动时要把它和一点留白扣掉，否则卡片会被盖住 */
+const scrollOffset = () => {
+  const header = document.querySelector('.header') as HTMLElement | null;
+  return (header?.offsetHeight || 56) + 12;
+};
+
+const scrollToSection = (key: string) => {
+  const el = document.getElementById(`home-section-${key}`);
+  if (!el) return;
+  window.scrollTo({
+    top: el.getBoundingClientRect().top + window.scrollY - scrollOffset(),
+    behavior: 'smooth'
+  });
+};
+
+let anchorRaf = 0;
+const updateActiveAnchor = () => {
+  anchorRaf = 0;
+  if (!anchorItems.value.length) return;
+  const threshold = scrollOffset() + 24;
+  let current = anchorItems.value[0].key;
+  for (const item of anchorItems.value) {
+    const el = document.getElementById(`home-section-${item.key}`);
+    if (el && el.getBoundingClientRect().top <= threshold) current = item.key;
+  }
+  activeAnchor.value = current;
+};
+
+const onAnchorScroll = () => {
+  if (!anchorRaf) anchorRaf = requestAnimationFrame(updateActiveAnchor);
+};
+
+onMounted(() => {
+  window.addEventListener('scroll', onAnchorScroll, { passive: true });
+  updateActiveAnchor();
+});
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onAnchorScroll);
+  if (anchorRaf) cancelAnimationFrame(anchorRaf);
+});
 /** 首屏空着不好看，配置真的拿不到时才用缓存 */
 const homeCards = ref<HomeCardConfig[]>([]);
 
@@ -1029,6 +1105,75 @@ onUnmounted(() => {
   .music-card-img {
     width: 58px;
     height: 58px;
+  }
+}
+
+/* 右侧快速导航：默认只有圆点，悬停/选中时滑出文字，窄屏隐藏 */
+.home-anchor-nav {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  z-index: 20;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.anchor-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.anchor-label {
+  opacity: 0;
+  transform: translateX(6px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.home-anchor-nav:hover .anchor-label,
+.anchor-item.is-active .anchor-label {
+  opacity: 1;
+  transform: none;
+}
+
+.anchor-item.is-active {
+  color: var(--el-color-primary);
+}
+
+.anchor-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--el-border-color);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.anchor-item:hover .anchor-dot {
+  background: var(--el-text-color-secondary);
+}
+
+.anchor-item.is-active .anchor-dot {
+  background: var(--el-color-primary);
+  transform: scale(1.4);
+}
+
+@media (max-width: 1280px) {
+  .home-anchor-nav {
+    display: none;
   }
 }
 </style>

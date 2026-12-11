@@ -267,8 +267,7 @@ const render = async () => {
   await renderHeat();
 };
 
-/* 主题在 echarts.init 时定死，切换深浅色只能重建图，否则底色 / 渐变 / 文字还是旧主题 */
-watch(
+/* 主题在 echarts.init 时定死，切换深浅色只能重建图，否则底色 / 渐变 / 文字还是旧主题 */watch(
   () => themeStore.isDark,
   async () => {
     mapChart?.dispose();
@@ -280,6 +279,11 @@ watch(
     await renderHeat();
   }
 );
+
+const handleWindowResize = () => {
+  mapChart?.resize();
+  heatChart?.resize();
+};
 
 onMounted(() => {
   render();
@@ -294,9 +298,11 @@ onMounted(() => {
     if (heatRef.value) resizeObserver.observe(heatRef.value);
   };
   window.setTimeout(observe, 600);
+  window.addEventListener('resize', handleWindowResize);
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleWindowResize);
   resizeObserver?.disconnect();
   mapChart?.dispose();
   heatChart?.dispose();
@@ -306,6 +312,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .insights-card {
   margin-top: 20px;
+  /* 图表 canvas 在某些尺寸下会比容器宽，裁掉避免整页出现横向滚动 */
+  overflow: hidden;
 }
 
 .insights-header {
@@ -422,7 +430,7 @@ onBeforeUnmount(() => {
 
 .heat-chart {
   width: 100%;
-  height: 260px;
+  height: 210px;
 }
 
 @media (max-width: 768px) {
@@ -435,7 +443,7 @@ onBeforeUnmount(() => {
   }
 
   .heat-chart {
-    height: 220px;
+    height: 190px;
   }
 }
 </style>

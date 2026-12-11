@@ -95,6 +95,14 @@
           <div v-for="l in rawLinks" :key="l.id" class="entry-row">
             <div class="entry-head">
               <span class="entry-type">{{ linkTypeLabel(l.link_type) }}</span>
+              <button
+                type="button"
+                class="link-copy-btn"
+                :aria-label="`复制${linkTypeLabel(l.link_type)}链接`"
+                @click.stop="copyText(l.normalized_url, linkTypeLabel(l.link_type))"
+              >
+                <el-icon><CopyDocument /></el-icon>
+              </button>
             </div>
             <div class="entry-url" :title="l.normalized_url">{{ l.normalized_url }}</div>
             <div class="entry-meta">
@@ -268,6 +276,23 @@ const wapLink = computed(() => {
   return `https://appgallery.huawei.com/link/invite-test-wap?taskId=${taskId.value}${oid ? `&appoid=${oid}` : ''}`;
 });
 
+/** AppTest 客户端直达：有邀请码时用 apptest:// 协议 */
+const apptestDeeplink = computed(() => {
+  const code =
+    summary.value?.latest_invite_code ||
+    rawLinks.value.find((l) => l?.invite_code)?.invite_code ||
+    rawLinks.value.find((l) => l?.invitation_code)?.invitation_code ||
+    '';
+  return code ? `apptest://appgallery.huawei.com/apptest?inviteCode=${code}` : '';
+});
+
+/** 应用市场客户端直达：优先用接口给的链接，否则按任务编号拼一个 */
+const storeDeeplink = computed(() => {
+  const fromLink = rawLinks.value.find((l) => l?.link_type === 'store_deeplink')?.normalized_url;
+  if (fromLink) return fromLink;
+  return taskId.value ? `store://appgallery.huawei.com/app/test?taskId=${taskId.value}` : '';
+});
+
 const linkTypeLabel = (type?: string) => {
   switch (type) {
     case 'invite_test_wap': return '邀测网页';
@@ -365,9 +390,16 @@ const goSibling = (t: any) => {
 /** 分享按钮：复制当前页面链接 */
 const sharePage = () => copyText(window.location.href, '链接');
 
-/** 测试：优先打开邀测网页 */
+/** 测试：优先呼起 AppTest 客户端，没有邀请码就呼起应用市场客户端 */
 const openTest = () => {
-  if (wapLink.value) window.open(wapLink.value, '_blank', 'noopener');
+  const url = apptestDeeplink.value || storeDeeplink.value;
+  if (!url) return;
+  const link = document.createElement('a');
+  link.href = url;
+  link.rel = 'noopener';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 };
 
 const fetchDetail = async () => {
@@ -391,6 +423,8 @@ const fetchDetail = async () => {
       layoutStore.setPageInfo(appName, true, () => goBackOrHome(router, '/invite-test'));
       setPageShareMeta({
         title: `尝鲜应用 | ${appName}`,
+        // 标签页标题不带「尝鲜应用」，简洁一点
+        documentTitle: appName,
         description: summary.value?.app_desc || summary.value?.test_desc || '',
         image: summary.value?.app_icon || '',
       });
@@ -657,6 +691,10 @@ watch(taskId, fetchDetail, { immediate: true });
 }
 
 .entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 4px;
 }
 

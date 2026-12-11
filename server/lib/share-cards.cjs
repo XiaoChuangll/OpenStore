@@ -326,7 +326,7 @@ const fetchInviteShareCard = async (taskId) => {
       const desc = info.app_desc || info.test_desc || '';
       card = {
         title: `尝鲜应用 | ${info.app_name}`,
-        docTitle: `${SITE_NAME} | 尝鲜应用 | ${info.app_name}`,
+        docTitle: `${SITE_NAME} | ${info.app_name}`,
         description: clampShareText(desc),
         image: absoluteSiteAsset(preferPngForShare(info.app_icon || '')) || SITE_LOGO_URL
       };

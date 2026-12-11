@@ -335,8 +335,16 @@
                 </div>
 
                 <div class="invite-links">
-                  <a v-if="inviteResult.links?.apptest_join" :href="inviteResult.links.apptest_join" target="_blank" rel="noopener" class="invite-link-btn">去测试</a>
-                  <a v-if="inviteResult.links?.invite_test_wap" :href="inviteResult.links.invite_test_wap" target="_blank" rel="noopener" class="invite-link-btn is-ghost">网页版</a>
+                  <button v-if="inviteResult.task_id" type="button" class="invite-link-btn" @click="goInviteDetail">详情</button>
+                  <a
+                    v-if="inviteResult.links?.invite_test_wap_with_appoid || inviteResult.links?.invite_test_wap"
+                    :href="inviteResult.links?.invite_test_wap_with_appoid || inviteResult.links?.invite_test_wap"
+                    target="_blank"
+                    rel="noopener"
+                    class="invite-link-btn is-ghost"
+                  >网页版</a>
+                  <a v-if="inviteResult.links?.store_deeplink" :href="inviteResult.links.store_deeplink" class="invite-link-btn is-ghost">应用市场直达</a>
+                  <a v-if="inviteResult.links?.apptest_deeplink" :href="inviteResult.links.apptest_deeplink" class="invite-link-btn is-ghost">AppTest 直达</a>
                 </div>
 
                 <p v-if="inviteResult.task_info?.start_time" class="invite-period">
@@ -367,11 +375,14 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
+import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Link, Back, Check, ArrowDown, Search, CircleClose } from '@element-plus/icons-vue';
 import { hmApi } from '../services/hm-api';
 import { getTopicDetail, submitAppSubmission } from '../services/api';
 import AppDetailCard from '../components/AppDetailCard.vue';
+
+const router = useRouter();
 
 type SubmittedAppInfo = {
   icon_url?: string;
@@ -414,6 +425,12 @@ const fmtInviteDate = (raw?: string) => {
   return d.toLocaleString('zh-CN');
 };
 
+/** 解析结果直接进邀测详情页 */
+const goInviteDetail = () => {
+  const id = inviteResult.value?.task_id;
+  if (id) router.push({ name: 'invite-test-detail', params: { taskId: id } });
+};
+
 const parseInviteLink = async () => {
   const input = inviteForm.input.trim();
   if (!input || inviteParsing.value) return;
@@ -421,14 +438,22 @@ const parseInviteLink = async () => {
   inviteError.value = '';
   inviteResult.value = null;
   try {
-    const res = await hmApi.get<any>('/miaomiao/invite-test', { input });
+    // 先按「邀测」解析；公开短链（apptest/<短码>）只有 apptest 接口认，失败时自动回退
+    let res = await hmApi.get<any>('/miaomiao/invite-test', { input });
+    if (!res?.success || !res.data) {
+      const alt = await hmApi.get<any>('/miaomiao/apptest', { input }).catch(() => null);
+      if (alt?.success && alt.data) res = alt;
+    }
     if (res?.success && res.data) {
-      inviteResult.value = res.data;
+      inviteResult.value = {
+        ...res.data,
+        task_id: res.data.task_id || res.data.task_info?.task_id || ''
+      };
       if (!res.data.links?.apptest_join) {
         inviteError.value = '已解析，但未取到测试入口链接';
       }
     } else {
-      inviteError.value = res?.data?.error || '解析失败，请检查链接或任务 ID';
+      inviteError.value = res?.data?.rtn_desc || res?.data?.error || '解析失败，请检查链接或任务 ID';
     }
   } catch (e: any) {
     inviteError.value = e?.message || '解析失败';
@@ -1278,6 +1303,7 @@ const handleSubstanceInput = (value: string) => {
 .invite-link-btn {
   height: 30px;
   padding: 0 14px;
+  border: 0;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -1286,6 +1312,7 @@ const handleSubstanceInput = (value: string) => {
   font-size: 12.5px;
   font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
   transition: opacity 0.16s ease;
 }
 

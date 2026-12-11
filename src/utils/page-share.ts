@@ -22,6 +22,8 @@ export const SITE_DEFAULT_DESCRIPTION =
 export interface PageShareMeta {
   /** 卡片标题（不含站点后缀） */
   title: string;
+  /** 浏览器标签标题（可选，不填则用 title；分享卡片标题仍用 title） */
+  documentTitle?: string;
   /** 卡片描述 */
   description?: string;
   /** 当前页面的资源图片：应用图标 / 文章封面 / 专题首图 */
@@ -111,10 +113,12 @@ export const resolveShareInfo = (route: RouteLike): ShareInfo => {
      * 有些页面注册的标题本身就带站点名（例如音乐页的「OpenStore | 音乐」），
      * 这里再补一次就会变成「OpenStore | OpenStore | 音乐」，先判一下。
      */
-    const shareTitle = share.title.startsWith(SITE_NAME) ? share.title : `${SITE_NAME} | ${share.title}`;
+    // 标签页标题默认跟分享标题走；页面可以单独指定（例如邀测详情去掉「尝鲜应用」前缀）
+    const docTitleRaw = (share.documentTitle || share.title).trim();
+    const documentTitle = docTitleRaw.startsWith(SITE_NAME) ? docTitleRaw : `${SITE_NAME} | ${docTitleRaw}`;
     return {
       title: share.title,
-      documentTitle: shareTitle,
+      documentTitle,
       description: clampText(share.description || (route.meta?.description as string) || SITE_DEFAULT_DESCRIPTION),
       image: absoluteAssetUrl(share.image) || absoluteAssetUrl(SITE_LOGO),
       url,

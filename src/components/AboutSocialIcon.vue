@@ -1,7 +1,22 @@
 <template>
   <!-- 品牌图标：Element Plus 里没有，这里内联 simple-icons 的官方 path（CC0） -->
   <svg
-    v-if="brandPath"
+    v-if="strokeIcon"
+    class="about-social-svg"
+    :viewBox="strokeIcon.viewBox"
+    width="1em"
+    height="1em"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path :d="strokeIcon.d" />
+  </svg>
+  <svg
+    v-else-if="brandPath"
     class="about-social-svg"
     viewBox="0 0 24 24"
     width="1em"
@@ -60,6 +75,19 @@ const BRAND_PATHS: Partial<Record<SocialIconName, string>> = {
 
 const brandPath = computed(() => BRAND_PATHS[props.name] ?? '');
 const iconComponent = computed(() => ICONS[props.name as string] ?? Link);
+
+/**
+ * 线条风格的品牌图标：simple-icons 没有酷安，用 Arcticons（CC BY-SA 4.0）的图标，
+ * viewBox 和描边方式跟上面那批填充图标不同，单独放一份。
+ */
+const BRAND_STROKES: Partial<Record<SocialIconName, { viewBox: string; d: string }>> = {
+  coolapk: {
+    viewBox: '0 0 48 48',
+    d: 'M26.208 20.416c-4.112-3.263-7.945-6.067-12.057-6.067a9.65 9.65 0 0 0 0 19.302c5.809 0 15.723-11.615 18.649-18.734L43.5 33.65c-2.888-2.22-7.995-5.996-12.8-9.651'
+  }
+};
+
+const strokeIcon = computed(() => BRAND_STROKES[props.name] ?? null);
 </script>
 
 <style scoped>

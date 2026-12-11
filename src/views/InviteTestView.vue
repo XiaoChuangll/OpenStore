@@ -9,10 +9,10 @@
     <el-card class="panel" shadow="never">
       <div class="panel-head">
         <span class="panel-title">解析邀测链接</span>
-        <span class="panel-hint">粘贴邀测分享链接或 32 位任务 ID</span>
+        <span class="panel-hint">粘贴邀测分享链接、测试短链或 32 位任务 ID</span>
       </div>
       <div class="parse-row">
-        <el-input v-model="parseInput" placeholder="邀测分享链接 / 任务 ID" clearable @keyup.enter="parseLink" />
+        <el-input v-model="parseInput" placeholder="邀测分享链接 / 测试短链 / 任务 ID" clearable @keyup.enter="parseLink" />
         <el-button type="primary" :loading="parseLoading" @click="parseLink">解析</el-button>
       </div>
 
@@ -27,7 +27,7 @@
             <span v-if="parseResult.task_id" class="parse-taskid">{{ parseResult.task_id }}</span>
           </div>
         </div>
-        <a v-if="parseResult.links?.apptest_join" :href="parseResult.links.apptest_join" target="_blank" rel="noopener" class="go-btn">去测试</a>
+        <button v-if="parseResult.task_id" type="button" class="go-btn" @click="goParseDetail">详情</button>
       </div>
     </el-card>
 
@@ -56,7 +56,7 @@
             <span class="rec-skeleton-icon"></span>
             <span class="rec-skeleton-lines">
               <span class="rec-skeleton-name"></span>
-              <span class="rec-skeleton-meta"></span>
+              <span class="rec-skeleton-chip"></span>
             </span>
             <span class="rec-skeleton-tag"></span>
           </div>
@@ -65,10 +65,20 @@
           <article v-for="r in records" :key="r.app_id" class="rec" @click="goDetail(r)">
             <img v-if="r.app_icon" :src="r.app_icon" class="rec-icon" alt="" loading="lazy" />
             <div class="rec-main">
+              <!-- 第一行：应用名；版本胶囊统一放到第二行 -->
               <div class="rec-name" :title="r.app_name">{{ r.app_name }}</div>
-              <div class="rec-meta">
-                <span class="meta-ver">{{ r.version_name ? 'v' + r.version_name : '—' }}</span>
-                <span class="meta-tasks">{{ r.task_count }} 个任务</span>
+              <div v-if="visibleTasks(r).length" class="rec-task-chips">
+                <button
+                  v-for="t in visibleTasks(r)"
+                  :key="t.task_id"
+                  type="button"
+                  class="task-chip"
+                  :title="`查看 v${t.version_name || ''} 的测试详情`"
+                  @click.stop="goTask(t.task_id)"
+                >
+                  <span class="task-chip-ver">v{{ t.version_name || '—' }}</span>
+                  <span v-if="t.end_time" class="task-chip-end">{{ fmtTaskEnd(t.end_time) }}</span>
+                </button>
               </div>
             </div>
             <div class="rec-status">
@@ -110,14 +120,26 @@ const STATUS_OPTIONS = [
   { value: '-3', label: '设备不支持' },
 ];
 
+interface InviteTask {
+  task_id: string;
+  version_name?: string;
+  version_code?: string;
+  status: number;
+  start_time?: string;
+  end_time?: string;
+}
+
 interface InviteRecord {
   app_id: string;
   app_name: string;
   app_icon?: string;
   version_name?: string;
+  version_code?: string;
+  end_time?: string;
   status: number;
   task_id: string;
   task_count: number;
+  tasks?: InviteTask[];
 }
 
 const keyword = ref('');
@@ -145,6 +167,28 @@ const statusInfo = (status: number) => {
     case -3: return { label: '设备不支持', type: 'warning' as const };
     default: return { label: '未知', type: 'info' as const };
   }
+};
+
+/** 卡片第二行的版本胶囊：优先用 tasks，缺失时退回记录自身的版本 */
+const visibleTasks = (r: InviteRecord): InviteTask[] => {
+  const list = r.tasks || [];
+  if (list.length) return list;
+  if (!r.version_name) return [];
+  return [{ task_id: r.task_id, version_name: r.version_name, end_time: r.end_time, status: r.status }];
+};
+
+/** 点击某个版本的胶囊：直接进该任务的详情页 */
+const goTask = (taskId: string) => {
+  if (taskId) router.push({ name: 'invite-test-detail', params: { taskId } });
+};
+
+/** 任务剩余时间：剩余 20 天 / 已截止 */
+const fmtTaskEnd = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const days = Math.ceil((d.getTime() - Date.now()) / 86400000);
+  return days > 0 ? `剩余 ${days} 天` : '已截止';
 };
 
 const fetchRecords = async () => {
@@ -187,6 +231,12 @@ const goDetail = (r: InviteRecord) => {
   router.push({ name: 'invite-test-detail', params: { taskId: r.task_id } });
 };
 
+/** 解析结果直接进邀测详情页 */
+const goParseDetail = () => {
+  const id = parseResult.value?.task_id;
+  if (id) router.push({ name: 'invite-test-detail', params: { taskId: id } });
+};
+
 const parseLink = async () => {
   const input = parseInput.value.trim();
   if (!input || parseLoading.value) return;
@@ -194,14 +244,22 @@ const parseLink = async () => {
   parseError.value = '';
   parseResult.value = null;
   try {
-    const res = await hmApi.get<any>('/miaomiao/invite-test', { input });
+    // 先按「邀测」解析；公开短链（apptest/<短码>）只有 apptest 接口认，失败时自动回退
+    let res = await hmApi.get<any>('/miaomiao/invite-test', { input });
+    if (!res?.success || !res.data) {
+      const alt = await hmApi.get<any>('/miaomiao/apptest', { input }).catch(() => null);
+      if (alt?.success && alt.data) res = alt;
+    }
     if (res?.success && res.data) {
-      parseResult.value = res.data;
+      parseResult.value = {
+        ...res.data,
+        task_id: res.data.task_id || res.data.task_info?.task_id || ''
+      };
       if (!res.data.links?.apptest_join) {
         parseError.value = '已解析，但未取到测试入口链接';
       }
     } else {
-      parseError.value = res?.data?.error || '解析失败';
+      parseError.value = res?.data?.rtn_desc || res?.data?.error || '解析失败';
     }
   } catch (e: any) {
     parseError.value = e?.message || '解析失败';
@@ -343,6 +401,7 @@ onMounted(fetchRecords);
   flex: none;
   height: 28px;
   padding: 0 13px;
+  border: 0;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -351,6 +410,7 @@ onMounted(fetchRecords);
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .go-btn:hover {
@@ -392,6 +452,7 @@ onMounted(fetchRecords);
   display: flex;
   align-items: center;
   gap: 12px;
+  min-height: 76px;
   padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
@@ -423,19 +484,19 @@ onMounted(fetchRecords);
   animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
 }
 
-.rec-skeleton-meta {
-  width: 60%;
-  height: 12px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
-  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
-}
-
 .rec-skeleton-tag {
   width: 48px;
   height: 20px;
   border-radius: 10px;
   flex: none;
+  background: var(--el-fill-color);
+  animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.rec-skeleton-chip {
+  width: 46%;
+  height: 20px;
+  border-radius: 999px;
   background: var(--el-fill-color);
   animation: rec-skeleton-pulse 1.4s ease-in-out infinite;
 }
@@ -451,6 +512,7 @@ onMounted(fetchRecords);
   grid-template-areas: 'icon main status';
   align-items: center;
   gap: 12px;
+  min-height: 76px;
   padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
@@ -486,21 +548,40 @@ onMounted(fetchRecords);
   text-overflow: ellipsis;
 }
 
-.rec-meta {
-  margin-top: 4px;
+/* 第二行：每个测试任务一枚胶囊（版本 / 状态 / 剩余时间） */
+.rec-task-chips {
+  margin-top: 8px;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  font-variant-numeric: tabular-nums;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow: hidden;
 }
 
-.rec-meta > span {
-  min-width: 0;
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background: var(--el-fill-color-lighter);
+  font-family: inherit;
+  font-size: 11.5px;
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.task-chip:hover {
+  border-color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+}
+
+.task-chip-ver {
+  color: var(--el-text-color-primary);
+  font-weight: 600;
 }
 
 .rec-status {
@@ -530,6 +611,10 @@ onMounted(fetchRecords);
   }
   .parse-row {
     flex-direction: column;
+  }
+  /* 窄屏不展示剩余时间，胶囊只留版本号 + 构建号，避免换行 */
+  .task-chip-end {
+    display: none;
   }
 }
 </style>
