@@ -201,19 +201,11 @@ onBeforeUnmount(() => {
 .about-hero {
   position: relative;
   overflow: hidden;
-  /* 不描边：默认那圈浅色边在深色下会显得像一条"白边" */
-  border: 1px solid transparent;
-  border-radius: 18px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
   padding: 26px 24px 22px;
-  /*
-   * 右上角只有一层很淡的主色洗色，不加单独的光斑。
-   * 椭圆半径按参考图量的：横向到卡片 35% 处基本消失，纵向到卡片底部仍保留约一半，
-   * 这样上下不会出现"上面偏蓝、下面偏绿"的割裂感。
-   */
-  background:
-    radial-gradient(65% 330% at 100% 0%, color-mix(in srgb, var(--el-color-primary) 8%, transparent) 0%, transparent 60%),
-    linear-gradient(180deg, var(--el-bg-color-overlay) 0%, var(--el-fill-color-lighter) 100%);
-  box-shadow: var(--el-box-shadow-lighter);
+  /* 扁平底：不再做径向/线性渐变和投影 */
+  background: var(--el-bg-color);
 }
 
 /*

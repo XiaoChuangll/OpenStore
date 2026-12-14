@@ -1,5 +1,25 @@
 <template>
-  <div class="app-dashboard-view" v-loading="loading">
+  <div class="app-dashboard-view">
+    <!-- 首次加载：按详情页形状给骨架，避免整页空白 -->
+    <div v-if="loading && !appDetail" class="detail-skeleton">
+      <el-skeleton animated>
+        <template #template>
+          <div class="skel-header">
+            <el-skeleton-item variant="image" class="skel-icon" />
+            <div class="skel-title">
+              <el-skeleton-item variant="h1" style="width: 38%" />
+              <el-skeleton-item variant="text" style="width: 55%" />
+            </div>
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item v-for="i in 3" :key="`p-${i}`" variant="rect" class="skel-pill" />
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item v-for="i in 4" :key="`c-${i}`" variant="rect" class="skel-card" />
+          </div>
+        </template>
+      </el-skeleton>
+    </div>
     <div class="app-detail-container" v-if="appDetail">
       <div class="app-header">
         <div class="app-header-left">
@@ -689,6 +709,55 @@ watch(
 </script>
 
 <style scoped>
+/* 首次加载骨架：形状与详情页一致，避免空白 */
+.detail-skeleton {
+  padding: 24px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  background: var(--el-bg-color);
+}
+
+.skel-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.skel-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: 0 0 auto;
+}
+
+.skel-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.skel-pill {
+  flex: 1 1 120px;
+  height: 60px;
+  border-radius: 12px;
+}
+
+.skel-card {
+  flex: 1 1 180px;
+  height: 96px;
+  border-radius: 12px;
+}
+
 .app-dashboard-view {
   padding: 20px;
   max-width: 1200px;
@@ -697,9 +766,8 @@ watch(
 
 .app-detail-container {
   background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color);
-  border-radius: 12px;
-  box-shadow: var(--el-box-shadow-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
   padding: 24px;
 }
 

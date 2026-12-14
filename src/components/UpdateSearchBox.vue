@@ -87,11 +87,18 @@ watch(
 }
 
 .title-search.expanded {
-  width: 320px;
+  width: min(320px, 100%);
   max-width: 100%;
   background-color: var(--el-bg-color);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   border-color: var(--el-border-color-lighter);
+}
+
+/* 窄屏下展开的输入框占满整行，不再被标题行挤压 */
+@media (max-width: 768px) {
+  .title-search.expanded {
+    width: 100%;
+  }
 }
 
 .title-search.expanded:focus-within {

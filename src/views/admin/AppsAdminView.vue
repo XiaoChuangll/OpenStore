@@ -1,13 +1,16 @@
 <template>
   <div class="admin-view">
     <AdminPageHeader :embedded="embedded" title="应用管理" />
-    <!-- toolbar--tabs：窄屏时这排按钮会被摆到下面页签行的右侧（见 AdminDashboardView） -->
-    <div class="toolbar toolbar--tabs">
-      <!-- size=small：放进页签行后按行高收一号，跟表头/页签的尺寸匹配 -->
-      <el-button type="primary" size="small" :icon="Plus" @click="openCreate">新增应用</el-button>
-    </div>
+    <AdminSection title="应用管理" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ activeTab === 'apps' ? filteredApps.length : filteredPending.length }} 条</span>
+      </template>
+      <template #actions>
+        <el-button size="small" :icon="Refresh" @click="activeTab === 'apps' ? refreshAll() : refreshPending()">刷新</el-button>
+        <el-button v-if="activeTab === 'apps'" size="small" type="primary" :icon="Plus" @click="openCreate">新增应用</el-button>
+      </template>
 
-    <el-tabs v-model="activeTab" type="border-card">
+      <el-tabs v-model="activeTab" class="apps-tabs">
       <el-tab-pane label="应用列表" name="apps">
         <div class="filter-bar">
           <el-input
@@ -24,8 +27,6 @@
             <el-option label="已启用" value="enabled" />
             <el-option label="已停用" value="disabled" />
           </el-select>
-          <span class="filter-count">共 {{ filteredApps.length }} 个</span>
-          <el-button size="small" text :icon="Refresh" @click="refreshAll">刷新</el-button>
         </div>
 
         <el-table :data="filteredApps" style="width: 100%" :row-key="(row: AppItem) => row.id">
@@ -76,12 +77,8 @@
           <el-table-column label="操作" min-width="150" align="right">
             <template #default="{ row }">
               <div class="action-cell">
-                <el-tooltip content="编辑" placement="top" :show-after="300">
-                  <el-button link type="primary" :icon="Edit" @click="editRow(row)" />
-                </el-tooltip>
-                <el-tooltip content="删除" placement="top" :show-after="300">
-                  <el-button link type="danger" :icon="Delete" @click="remove(row)" />
-                </el-tooltip>
+                <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
+                <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
               </div>
             </template>
           </el-table-column>
@@ -107,8 +104,6 @@
           >
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
-          <span class="filter-count">共 {{ filteredPending.length }} 条</span>
-          <el-button size="small" text :icon="Refresh" @click="refreshPending">刷新</el-button>
         </div>
 
         <el-table :data="filteredPending" style="width: 100%" :row-key="(row: any) => row.id">
@@ -147,7 +142,7 @@
           <el-table-column label="操作" min-width="190" align="right">
             <template #default="{ row }">
               <div class="action-cell">
-                <el-button size="small" text :disabled="row.loading" @click="editPending(row)">编辑</el-button>
+                <el-button size="small" type="primary" :disabled="row.loading" @click="editPending(row)">编辑</el-button>
                 <el-button size="small" type="success" plain :loading="row.loading" @click="approve(row)">通过</el-button>
                 <el-button size="small" type="danger" plain :loading="row.loading" @click="reject(row)">拒绝</el-button>
               </div>
@@ -162,8 +157,9 @@
         </el-table>
       </el-tab-pane>
     </el-tabs>
+    </AdminSection>
 
-    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '92%' : '680px'">
+    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <p class="dialog-hint">
         {{ editingTargetType === 'submission'
           ? '修改投稿内容后仍会保留在待审核列表里。'
@@ -257,9 +253,10 @@
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
-import { Plus, Edit, Delete, Search, Refresh } from '@element-plus/icons-vue';
+import { Plus, Search, Refresh } from '@element-plus/icons-vue';
 import { getApps, createApp, updateApp, deleteApp, uploadFile, getAppSubmissions, approveAppSubmission, rejectAppSubmission, updateAppSubmission, type AppItem, type AppSubmission } from '../../services/admin';
 import { getAppIconUrl } from '../../utils/app-info';
 
@@ -514,10 +511,13 @@ const beforeUpload = (rawFile: File) => {
 .filter-search { width: 260px; max-width: 100%; }
 .filter-status { width: 120px; }
 
-.filter-count {
+.section-count {
   font-size: 12px;
   color: var(--el-text-color-secondary);
-  margin-right: auto;
+}
+
+.apps-tabs :deep(.el-tabs__header) {
+  margin-bottom: 12px;
 }
 
 /* ---------- 应用单元格 ---------- */

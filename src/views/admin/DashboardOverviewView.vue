@@ -7,7 +7,7 @@
           <template #header>
             <div class="card-header">
               <span>近30天访客趋势</span>
-              <el-button link type="primary" @click="$emit('switch-tab', 'visitors')">详细数据</el-button>
+              <el-button size="small" type="primary" plain @click="$emit('switch-tab', 'visitors')">详细数据</el-button>
             </div>
           </template>
           <!-- 总访客数 + 独立 IP 并进趋势卡片（原来的三张指标卡已去掉应用/文章两项） -->
@@ -78,11 +78,13 @@
             </div>
             <div class="info-item">
               <span class="info-label">后端运行时长</span>
-              <span class="info-value">{{ formatUptime(backendUptimeSeconds) }}</span>
+              <span class="info-value">
+                <LiveText kind="uptime" :base="stats.systemUptime" :fetched-at="statsFetchedAt" />
+              </span>
             </div>
             <div class="info-item">
               <span class="info-label">系统时间</span>
-              <span class="info-value">{{ currentTime }}</span>
+              <span class="info-value"><LiveText kind="clock" /></span>
             </div>
           </div>
         </el-card>
@@ -126,6 +128,7 @@ import DataFreshnessCard from '../../components/DataFreshnessCard.vue';
 import TopologyCard from '../../components/TopologyCard.vue';
 import VisitorInsightsCard from '../../components/VisitorInsightsCard.vue';
 import PerfCheckCard from '../../components/PerfCheckCard.vue';
+import LiveText from '../../components/admin/LiveText.vue';
 import AnimatedNumber from '../../components/AnimatedNumber.vue';
 import { onWS } from '../../services/ws';
 import { cssVar } from '../../utils/chart-theme';
@@ -158,11 +161,9 @@ const stats = ref<AdminOverviewStats>({
 const visitorChartRef = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
 let resizeObserver: ResizeObserver | null = null;
-let timeInterval: number | null = null;
 let unbindWS: (() => void) | null = null;
 let statsRefreshTimer: number | null = null;
 let statsPollTimer: number | null = null;
-const currentTime = ref('');
 
 /** 把短时间内的多次访问合并成一次刷新，避免每个访客都打一次接口 */
 const scheduleStatsRefresh = () => {
@@ -176,32 +177,8 @@ const scheduleStatsRefresh = () => {
 // Node 版本由后端 /api/admin/overview 返回，浏览器里没有 process.versions
 const nodeVersion = computed(() => stats.value.nodeVersion || '未知');
 
-/**
- * 运行时长：后端返回的是 Node 进程的 process.uptime()。
- * 这里按「天/小时/分钟/秒」逐级显示，避免只显示整小时（后端刚重启时会变成 0 小时）。
- */
-const formatUptime = (seconds: number) => {
-  const total = Math.max(0, Math.floor(seconds || 0));
-  if (total < 60) return `${total} 秒`;
-
-  const d = Math.floor(total / 86400);
-  const h = Math.floor((total % 86400) / 3600);
-  const m = Math.floor((total % 3600) / 60);
-
-  if (d > 0) return h > 0 ? `${d} 天 ${h} 小时` : `${d} 天`;
-  if (h > 0) return m > 0 ? `${h} 小时 ${m} 分` : `${h} 小时`;
-  return `${m} 分钟`;
-};
-
-/** 后端运行时长：拿接口值 + 本地每秒累加，卡片上能实时走字 */
+/** 拿到统计接口数据时的本地时间戳，供下方 LiveText 按秒累加运行时长 */
 const statsFetchedAt = ref(0);
-const nowTick = ref(Date.now());
-const backendUptimeSeconds = computed(() => {
-  const base = stats.value.systemUptime || 0;
-  if (!statsFetchedAt.value) return base;
-  const drift = Math.max(0, Math.floor((nowTick.value - statsFetchedAt.value) / 1000));
-  return base + drift;
-});
 
 const fetchStats = async () => {
   try {
@@ -271,11 +248,6 @@ const initChart = async () => {
   }
 };
 
-const updateTime = () => {
-  currentTime.value = new Date().toLocaleString('zh-CN', { hour12: false });
-  nowTick.value = Date.now();
-};
-
 const handleChartResize = () => chartInstance?.resize();
 
 /*
@@ -291,8 +263,6 @@ const startLiveUpdates = () => {
     });
   }
   if (statsPollTimer === null) statsPollTimer = window.setInterval(fetchStats, 30_000);
-  if (timeInterval === null) timeInterval = window.setInterval(updateTime, 1000);
-  updateTime();
 };
 
 const stopLiveUpdates = () => {
@@ -301,10 +271,6 @@ const stopLiveUpdates = () => {
   if (statsPollTimer !== null) {
     window.clearInterval(statsPollTimer);
     statsPollTimer = null;
-  }
-  if (timeInterval !== null) {
-    window.clearInterval(timeInterval);
-    timeInterval = null;
   }
   if (statsRefreshTimer !== null) {
     window.clearTimeout(statsRefreshTimer);

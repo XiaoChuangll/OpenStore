@@ -1012,15 +1012,6 @@ onUnmounted(() => {
   padding-bottom: 4px;
 }
 
-.music-card-wrapper :deep(.el-card__body) {
-  /* 左下角一层很淡的红色晕染，和标题旁的红色标记条呼应 */
-  background-image: radial-gradient(
-    130% 150% at 0% 115%,
-    color-mix(in srgb, var(--el-color-danger) 12%, transparent),
-    transparent 58%
-  );
-}
-
 .music-card-wrapper :deep(.card-title) {
   font-size: 18px;
 }
@@ -1085,7 +1076,6 @@ onUnmounted(() => {
   width: 104px;
   height: 104px;
   object-fit: contain;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.14));
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 

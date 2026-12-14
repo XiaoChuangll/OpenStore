@@ -720,10 +720,10 @@ onUnmounted(stopSchedule);
   opacity: 0;
   visibility: hidden;
   overflow: hidden;
-  border: 1px solid var(--el-border-color);
-  border-radius: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
   background: var(--el-bg-color);
-  box-shadow: var(--el-box-shadow-light);
+  box-shadow: none;
   cursor: pointer;
   /* 隐藏延到淡出之后，让退场动画播完 */
   transition: opacity 0.34s ease, visibility 0s linear 0.34s, border-color 0.2s, box-shadow 0.2s;

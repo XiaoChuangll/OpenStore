@@ -2,21 +2,14 @@
   <div class="comments-admin-view">
     <AdminPageHeader :embedded="embedded" title="评论管理" />
 
-    <el-card>
-      <div class="toolbar mb-3">
-        <el-select v-model="statusFilter" placeholder="状态筛选" clearable style="width: 140px" @change="fetchList">
-          <el-option label="全部" value="" />
-          <el-option label="待审核" value="pending" />
-          <el-option label="已通过" value="approved" />
-          <el-option label="垃圾评论" value="spam" />
-          <el-option label="回收站" value="trash" />
-        </el-select>
-        <el-select v-model="blogFilter" placeholder="所属文章" clearable filterable style="width: 200px" @change="fetchList">
-          <el-option v-for="b in blogs" :key="b.id" :label="b.title" :value="b.id" />
-        </el-select>
-        <el-button type="primary" :loading="loading" @click="fetchList">刷新</el-button>
-        <el-button type="danger" :disabled="selectedIds.length === 0" @click="batchDelete">批量删除</el-button>
-        <el-dropdown split-button type="primary" @click="handleBatchStatus('approved')" @button-click="handleBatchStatusDropdown">
+    <AdminSection title="评论列表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ total }} 条</span>
+      </template>
+      <template #actions>
+        <el-button size="small" :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
+        <el-button size="small" type="danger" plain :disabled="selectedIds.length === 0" @click="batchDelete">批量删除</el-button>
+        <el-dropdown split-button size="small" type="primary" :button-props="{ plain: true }" @click="handleBatchStatus('approved')" @button-click="handleBatchStatusDropdown">
           批量审核
           <template #dropdown>
             <el-dropdown-menu>
@@ -27,9 +20,23 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+      </template>
+
+      <div class="filter-bar">
+        <el-select v-model="statusFilter" placeholder="状态筛选" clearable size="small" style="width: 140px" @change="fetchList">
+          <el-option label="全部" value="" />
+          <el-option label="待审核" value="pending" />
+          <el-option label="已通过" value="approved" />
+          <el-option label="垃圾评论" value="spam" />
+          <el-option label="回收站" value="trash" />
+        </el-select>
+        <el-select v-model="blogFilter" placeholder="所属文章" clearable filterable size="small" style="width: 200px" @change="fetchList">
+          <el-option v-for="b in blogs" :key="b.id" :label="b.title" :value="b.id" />
+        </el-select>
       </div>
 
-      <el-table :data="items" v-loading="loading" stripe @selection-change="onSelectionChange" @cell-click="onCellClick">
+      <AdminListSkeleton v-if="loading && !items.length" :rows="6" />
+      <el-table v-else :data="items" stripe @selection-change="onSelectionChange" @cell-click="onCellClick">
         <el-table-column type="selection" width="48" />
         <el-table-column v-if="!isCompact" prop="id" label="ID" min-width="64" />
         <el-table-column prop="nickname" label="昵称 / 邮箱" min-width="120">
@@ -69,17 +76,17 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" min-width="130">
+        <el-table-column label="操作" min-width="140">
           <template #default="{ row }">
             <div class="action-cell">
-              <el-button size="small" @click.stop="editRow(row)">编辑</el-button>
-              <el-button size="small" type="danger" @click.stop="remove(row)">删除</el-button>
+              <el-button size="small" type="primary" @click.stop="editRow(row)">编辑</el-button>
+              <el-button size="small" type="danger" plain @click.stop="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
       </el-table>
 
-      <el-dialog v-model="dialogVisible" :title="dialogTitle" :width="isMobile ? '95%' : '600px'">
+      <el-dialog v-model="dialogVisible" :title="dialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
         <el-form label-position="top" :model="form">
           <el-form-item label="昵称">
             <el-input v-model="form.nickname" />
@@ -131,12 +138,15 @@
           />
         </template>
       </div>
-    </el-card>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { ElMessageBox, ElMessage } from 'element-plus';
 import { getComments, updateComment, deleteComment, deleteComments, updateCommentsStatus, getCommentBlogs, type Comment } from '../../services/admin';
@@ -318,6 +328,10 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 .mb-3 { margin-bottom: 12px; }
 .mt-3 { margin-top: 12px; }
 .pagination-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: nowrap; }

@@ -56,7 +56,7 @@
             <div class="nav-settings">
               <div class="nav-settings-head">
                 <span>菜单显示</span>
-                <el-button link type="primary" size="small" @click="resetMenuVisibility">恢复默认</el-button>
+                <el-button type="primary" size="small" @click="resetMenuVisibility">恢复默认</el-button>
               </div>
               <div class="nav-settings-body">
                 <div v-for="group in MENU_GROUPS" :key="group.title" class="nav-settings-group">
@@ -274,7 +274,6 @@ const PANE_COMPONENTS: Record<PaneKey, Component> = {
  */
 const paneProps = (key: PaneKey) => {
   if (key === 'overview') return { onSwitchTab: handleSwitchTab };
-  if (key === 'settings') return {};
   return { embedded: true };
 };
 
@@ -943,8 +942,7 @@ const handleSwitchTab = (tabName: any) => {
 @media (min-width: 901px) {
   /* toolbar--tabs（应用管理的“新增应用”）不进标题行，它留在卡片页签行里 */
   .admin-pane :deep(.admin-view > .toolbar:first-child:not(.toolbar--tabs)),
-  .admin-pane :deep(.admin-view > .text-right:first-child),
-  .admin-pane :deep(.music-apis-admin > .toolbar:first-child) {
+  .admin-pane :deep(.admin-view > .text-right:first-child) {
     position: absolute;
     top: -48px;
     right: 0;
@@ -1109,13 +1107,14 @@ const handleSwitchTab = (tabName: any) => {
     /* 吸顶时和全站顶栏留 10px 间隙，不要贴在一起 */
     top: 70px;
     left: auto;
-    width: 100%;
+    /* 宽度不绑定卡片：左右各留 10px 再 auto 居中，既不溢出也不偏到一边 */
+    width: calc(100% - 20px);
     height: auto;
     display: block;
     overflow: visible;
     z-index: 20;
-    /* 悬浮条：左右各外扩 10px，让里面的分类胶囊依旧和下方卡片对齐 */
-    margin: 0 0 10px;
+    box-sizing: border-box;
+    margin: 0 auto 10px;
     /* 上下内边距一致，胶囊在条里严格居中 */
     padding: 7px 10px;
     border: 1px solid transparent;

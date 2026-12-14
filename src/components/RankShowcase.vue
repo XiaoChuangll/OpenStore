@@ -201,12 +201,11 @@ const barWidth = (value: number) => {
   background: var(--el-fill-color);
 }
 
-/* 第一名居中略微抬高，视觉更突出 */
+/* 第一名居中略微抬高，视觉更突出；用纯色浅底 + 细边框，不再做渐变和彩色投影 */
 .podium-item.is-rank-1 {
   transform: translateY(-6px);
-  border-color: color-mix(in srgb, #f59e0b 45%, var(--el-border-color));
-  background: linear-gradient(180deg, color-mix(in srgb, #f59e0b 8%, var(--el-bg-color)), var(--el-bg-color));
-  box-shadow: 0 10px 26px -14px rgba(245, 158, 11, 0.55);
+  border-color: color-mix(in srgb, var(--el-color-warning) 40%, var(--el-border-color));
+  background: color-mix(in srgb, var(--el-color-warning) 7%, var(--el-bg-color));
 }
 
 .podium-rank-badge {
@@ -223,9 +222,9 @@ const barWidth = (value: number) => {
   color: #fff;
 }
 
-.is-rank-1 .podium-rank-badge { background: #f59e0b; }
-.is-rank-2 .podium-rank-badge { background: #94a3b8; }
-.is-rank-3 .podium-rank-badge { background: #b45309; }
+.is-rank-1 .podium-rank-badge { background: var(--el-color-warning); }
+.is-rank-2 .podium-rank-badge { background: var(--el-color-info); }
+.is-rank-3 .podium-rank-badge { background: var(--el-color-warning-dark-2); }
 
 .podium-icon {
   width: 56px;
@@ -374,16 +373,16 @@ const barWidth = (value: number) => {
 }
 
 .rank-bar > i.is-primary {
-  background: linear-gradient(90deg, var(--el-color-primary-light-5), var(--el-color-primary));
+  background: var(--el-color-primary);
 }
 .rank-bar > i.is-success {
-  background: linear-gradient(90deg, var(--el-color-success-light-5), var(--el-color-success));
+  background: var(--el-color-success);
 }
 .rank-bar > i.is-warning {
-  background: linear-gradient(90deg, var(--el-color-warning-light-5), var(--el-color-warning));
+  background: var(--el-color-warning);
 }
 .rank-bar > i.is-danger {
-  background: linear-gradient(90deg, var(--el-color-danger-light-5), var(--el-color-danger));
+  background: var(--el-color-danger);
 }
 
 .rank-value {

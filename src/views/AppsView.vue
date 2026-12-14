@@ -1326,4 +1326,22 @@ onBeforeUnmount(() => {
     gap: 6px;
   }
 }
+
+/* 窄屏：标题回到正常文档流，长分类名允许折行，不再靠「绝对居中 + 固定余量」硬挤 */
+@media (max-width: 640px) {
+  .view-title {
+    position: static;
+    transform: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

@@ -174,19 +174,22 @@
       </template>
       <el-collapse-transition>
         <div v-show="changelogsExpanded">
-          <div v-loading="changelogsLoading" class="changelogs-list">
-            <div v-for="item in changelogs" :key="item.id" class="changelog-item">
-              <div class="changelog-info">
-                <div class="changelog-title">
-                  <el-tag size="small" effect="light" type="primary">{{ item.version }}</el-tag>
-                  <span class="changelog-date">{{ formatTime(item.release_date) }}</span>
+          <div class="changelogs-list">
+            <el-skeleton v-if="changelogsLoading && changelogs.length === 0" animated :rows="3" />
+            <template v-else>
+              <div v-for="item in changelogs" :key="item.id" class="changelog-item">
+                <div class="changelog-info">
+                  <div class="changelog-title">
+                    <el-tag size="small" effect="light" type="primary">{{ item.version }}</el-tag>
+                    <span class="changelog-date">{{ formatTime(item.release_date) }}</span>
+                  </div>
+                  <div class="changelog-content markdown-body" v-html="getChangelogHtml(item)"></div>
                 </div>
-                <div class="changelog-content markdown-body" v-html="getChangelogHtml(item)"></div>
               </div>
-            </div>
-            <p v-if="changelogsFetched && changelogs.length === 0 && !changelogsLoading" class="empty-tip">
-              暂无更新日志
-            </p>
+              <p v-if="changelogsFetched && changelogs.length === 0 && !changelogsLoading" class="empty-tip">
+                暂无更新日志
+              </p>
+            </template>
           </div>
         </div>
       </el-collapse-transition>
@@ -204,23 +207,26 @@
       </template>
       <el-collapse-transition>
         <div v-show="commitsExpanded">
-          <div v-loading="commitsLoading" class="commits-list">
-            <div v-for="commit in commits" :key="commit.sha" class="commit-item">
-              <div class="commit-info">
-                <div class="commit-msg" :title="commit.commit.message">{{ commit.commit.message }}</div>
-                <div class="commit-meta">
-                  <div class="commit-user">
-                    <el-avatar :size="16" :src="commit.author?.avatar_url" v-if="commit.author?.avatar_url" />
-                    <span>{{ commit.commit.author.name }}</span>
+          <div class="commits-list">
+            <el-skeleton v-if="commitsLoading && commits.length === 0" animated :rows="3" />
+            <template v-else>
+              <div v-for="commit in commits" :key="commit.sha" class="commit-item">
+                <div class="commit-info">
+                  <div class="commit-msg" :title="commit.commit.message">{{ commit.commit.message }}</div>
+                  <div class="commit-meta">
+                    <div class="commit-user">
+                      <el-avatar :size="16" :src="commit.author?.avatar_url" v-if="commit.author?.avatar_url" />
+                      <span>{{ commit.commit.author.name }}</span>
+                    </div>
+                    <span class="commit-time">{{ new Date(commit.commit.author.date).toLocaleString() }}</span>
                   </div>
-                  <span class="commit-time">{{ new Date(commit.commit.author.date).toLocaleString() }}</span>
                 </div>
+                <a :href="commit.html_url" target="_blank" rel="noopener" class="commit-link">
+                  <el-icon><Link /></el-icon>
+                </a>
               </div>
-              <a :href="commit.html_url" target="_blank" rel="noopener" class="commit-link">
-                <el-icon><Link /></el-icon>
-              </a>
-            </div>
-            <p v-if="commits.length === 0 && !commitsLoading" class="empty-tip">暂无提交记录或无法获取</p>
+              <p v-if="commits.length === 0 && !commitsLoading" class="empty-tip">暂无提交记录或无法获取</p>
+            </template>
           </div>
         </div>
       </el-collapse-transition>
@@ -1036,6 +1042,8 @@ onUnmounted(() => {
 .about-view {
   max-width: 960px;
   margin: 0 auto;
+  /* 和其它前台页面一致：左右各 20px 页面留白（窄屏 14px） */
+  padding: 20px;
   /*
    * 两列网格：hero / 内容 / 更新日志 / 提交 / 反馈整宽，作者与技术栈并排。
    * 卡片顺序仍然由后台配置的 order 决定，dense 让半宽卡片自动补上空位。
@@ -1069,6 +1077,11 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  .about-view {
+    padding: 14px;
+    gap: 14px;
+  }
+
   .about-card-pair {
     grid-template-columns: minmax(0, 1fr);
   }

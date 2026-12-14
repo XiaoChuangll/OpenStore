@@ -81,7 +81,7 @@
               show-password
               :placeholder="config.bingKeyConfigured ? `已配置（${config.bingKeyMasked}），留空表示不改` : '在必应后台 → 设置 → API 访问 里生成'"
             />
-            <el-button v-if="config.bingKeyConfigured" size="small" :icon="Delete" @click="clearBingKey">清除</el-button>
+            <el-button v-if="config.bingKeyConfigured" size="small" type="danger" plain :icon="Delete" @click="clearBingKey">清除</el-button>
           </div>
           <span class="form-hint">
             只写不读：服务端用 AES-256-GCM 加密存库，接口只返回尾 4 位。未配置时自动只走 IndexNow。
@@ -98,8 +98,8 @@
         <el-form-item label="Key 文件地址">
           <div class="key-row">
             <el-input :model-value="config.indexNowKeyLocation" size="small" readonly />
-            <el-button size="small" :icon="DocumentCopy" @click="copyText(config.indexNowKeyLocation)">复制</el-button>
-            <el-button size="small" :icon="Refresh" @click="rotateIndexNowKey">换 key</el-button>
+            <el-button size="small" plain :icon="DocumentCopy" @click="copyText(config.indexNowKeyLocation)">复制</el-button>
+            <el-button size="small" plain :icon="Key" @click="rotateIndexNowKey">换 key</el-button>
           </div>
           <span class="form-hint">
             当前 key：<code class="key-text">{{ config.indexNowKey }}</code>（这个文件由本站直接托管，换 key 后搜索引擎会重新抓取）
@@ -138,7 +138,7 @@
         <div class="head-right">
           <el-input-number v-model="submitLimit" :min="1" :max="BING_DAILY_MAX" size="small" class="limit-input" />
           <el-button size="small" type="primary" :icon="Promotion" :loading="submitting" @click="submitNow">立即提交</el-button>
-          <el-button size="small" :icon="Delete" @click="cleanupQueue">清理已提交队列</el-button>
+          <el-button size="small" type="danger" plain :icon="Delete" @click="cleanupQueue">清理已提交队列</el-button>
         </div>
       </template>
 
@@ -165,7 +165,7 @@
 
     <AdminSection title="待提交 URL">
       <template #meta>
-        <span class="meta-chip">{{ pending.length }} 条</span>
+        <span class="meta-chip">{{ pending.length ? `待提交 ${pending.length} 条` : '暂无待提交' }}</span>
       </template>
       <template #actions>
         <div class="head-right">
@@ -173,7 +173,8 @@
         </div>
       </template>
 
-      <el-table v-loading="loadingPending" :data="pending" size="small" max-height="360" empty-text="今天还没有待提交的新路径">
+      <AdminListSkeleton v-if="loadingPending && !pending.length" :rows="5" />
+      <el-table v-else :data="pending" size="small" max-height="360" empty-text="今天还没有待提交的新路径">
         <el-table-column type="index" label="#" width="56" />
         <el-table-column label="URL" :min-width="pendingCols.url" show-overflow-tooltip>
           <template #default="{ row }">
@@ -192,33 +193,32 @@
 
     <AdminSection title="提交记录">
       <template #meta>
-        <span class="meta-chip">共 {{ submissionTotal }} 条</span>
+        <span class="section-count">共 {{ submissionTotal }} 条</span>
       </template>
-      <template #actions>
-        <div class="head-right">
-          <el-select v-model="filters.status" size="small" clearable placeholder="全部状态" class="filter-select" @change="loadSubmissions(1)">
-            <el-option label="成功" value="success" />
-            <el-option label="失败" value="failed" />
-            <el-option label="跳过" value="skipped" />
-          </el-select>
-          <el-select v-model="filters.channel" size="small" clearable placeholder="全部通道" class="filter-select" @change="loadSubmissions(1)">
-            <el-option label="必应 API" value="bing" />
-            <el-option label="IndexNow" value="indexnow" />
-          </el-select>
-          <el-input
-            v-model="filters.url"
-            size="small"
-            clearable
-            placeholder="按 URL 搜索"
-            class="filter-input"
-            @keyup.enter="loadSubmissions(1)"
-            @clear="loadSubmissions(1)"
-          />
-          <el-button size="small" :icon="Search" @click="loadSubmissions(1)">查询</el-button>
-        </div>
-      </template>
+      <div class="filter-bar">
+        <el-select v-model="filters.status" size="small" clearable placeholder="全部状态" class="filter-select" @change="loadSubmissions(1)">
+          <el-option label="成功" value="success" />
+          <el-option label="失败" value="failed" />
+          <el-option label="跳过" value="skipped" />
+        </el-select>
+        <el-select v-model="filters.channel" size="small" clearable placeholder="全部通道" class="filter-select" @change="loadSubmissions(1)">
+          <el-option label="必应 API" value="bing" />
+          <el-option label="IndexNow" value="indexnow" />
+        </el-select>
+        <el-input
+          v-model="filters.url"
+          size="small"
+          clearable
+          placeholder="按 URL 搜索"
+          class="filter-input"
+          @keyup.enter="loadSubmissions(1)"
+          @clear="loadSubmissions(1)"
+        />
+        <el-button size="small" :icon="Search" @click="loadSubmissions(1)">查询</el-button>
+      </div>
 
-      <el-table v-loading="loadingSubmissions" :data="submissions" size="small" max-height="420" empty-text="还没有提交记录">
+      <AdminListSkeleton v-if="loadingSubmissions && !submissions.length" :rows="5" />
+      <el-table v-else :data="submissions" size="small" max-height="420" empty-text="还没有提交记录">
         <el-table-column label="时间（北京时间）" :width="submissionCols.time">
           <template #default="{ row }">
             <!-- 库中按 UTC 存储，此处转为北京时间展示 -->
@@ -264,9 +264,10 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Check, Refresh, Delete, Search, Promotion, DocumentCopy } from '@element-plus/icons-vue';
+import { Check, Refresh, Delete, Search, Promotion, DocumentCopy, Key } from '@element-plus/icons-vue';
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
 import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
 import { formatDbTime } from '../../utils/datetime';
 import {
   getSeoStatus,
@@ -682,6 +683,33 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* 状态/说明胶囊的基础样式（原来只定义了 is-on / is-off 颜色，没有底座） */
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background-color: var(--el-fill-color-light);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+}
+
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .meta-chip.is-on {

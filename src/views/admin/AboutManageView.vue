@@ -16,7 +16,7 @@
       </div>
       <div class="toolbar-right">
         <el-button size="small" :icon="Refresh" :loading="loading" @click="reload">重新加载</el-button>
-        <el-button size="small" :icon="View" @click="previewDrawer = true">预览</el-button>
+        <el-button size="small" plain :icon="View" @click="previewDrawer = true">预览</el-button>
         <el-button type="primary" size="small" :icon="Check" :loading="saving" :disabled="!dirty" @click="save">
           保存更改
         </el-button>
@@ -29,7 +29,7 @@
         <div class="card-map-note">
           <el-icon><InfoFilled /></el-icon>
           <span>下面的分区与「关于」页面上的卡片一一对应，改完点右上角「保存更改」。</span>
-          <el-button link type="primary" size="small" @click="openPane('site-cards')">调整卡片顺序 / 显隐</el-button>
+          <el-button type="primary" size="small" plain @click="openPane('site-cards')">调整卡片顺序 / 显隐</el-button>
         </div>
 
         <!-- 页面头部（前台首屏卡片） -->
@@ -77,13 +77,13 @@
         <AdminSection title="联系我们" head-wrap>
           <template #meta>
             <span class="meta-chip">对应前台「页面头部」底部的胶囊</span>
-            <span class="meta-chip">{{ socialLinkItems.length }} 个</span>
+            <span class="meta-chip">共 {{ socialLinkItems.length }} 个</span>
           </template>
           <template #actions>
             <div class="head-right">
-              <el-button size="small" :icon="MagicStick" @click="restoreSocialLinks">恢复默认</el-button>
+              <el-button size="small" plain :icon="MagicStick" @click="restoreSocialLinks">恢复默认</el-button>
               <el-dropdown trigger="click" @command="addSocialItem">
-                <el-button size="small" type="primary" plain :icon="Plus">添加</el-button>
+                <el-button size="small" type="primary" :icon="Plus">添加</el-button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="custom">自定义链接</el-dropdown-item>
@@ -215,12 +215,12 @@
         <AdminSection title="技术栈" head-wrap>
           <template #meta>
             <span class="meta-chip">对应前台「技术栈」卡片</span>
-            <span class="meta-chip">{{ techStackItems.length }} 个标签</span>
+            <span class="meta-chip">共 {{ techStackItems.length }} 个标签</span>
           </template>
           <template #actions>
             <div class="head-right">
-              <el-button size="small" :icon="MagicStick" @click="restoreTechStack">恢复默认</el-button>
-              <el-button size="small" type="primary" plain :icon="Plus" @click="addTechStack">添加</el-button>
+              <el-button size="small" plain :icon="MagicStick" @click="restoreTechStack">恢复默认</el-button>
+              <el-button size="small" type="primary" :icon="Plus" @click="addTechStack">添加</el-button>
             </div>
           </template>
 
@@ -251,11 +251,11 @@
         <AdminSection title="鸣谢" head-wrap>
           <template #meta>
             <span class="meta-chip">对应前台「鸣谢」卡片</span>
-            <span class="meta-chip">{{ contributorItems.length }} 位</span>
+            <span class="meta-chip">共 {{ contributorItems.length }} 位</span>
           </template>
           <template #actions>
             <div class="head-right">
-              <el-button size="small" type="primary" plain :icon="Plus" @click="addContributor">添加</el-button>
+              <el-button size="small" type="primary" :icon="Plus" @click="addContributor">添加</el-button>
             </div>
           </template>
 
@@ -297,7 +297,7 @@
             <li class="other-card">
               <span class="oc-name">更新日志</span>
               <span class="oc-desc">内容取自「更新日志管理」里发布的记录</span>
-              <el-button link type="primary" size="small" @click="openPane('changelogs')">去维护</el-button>
+              <el-button type="primary" size="small" plain @click="openPane('changelogs')">去维护</el-button>
             </li>
             <li class="other-card">
               <span class="oc-name">最近提交</span>
@@ -306,7 +306,7 @@
             <li class="other-card">
               <span class="oc-name">意见反馈</span>
               <span class="oc-desc">由访客提交，处理记录在「用户反馈」</span>
-              <el-button link type="primary" size="small" @click="openPane('feedbacks')">去查看</el-button>
+              <el-button type="primary" size="small" plain @click="openPane('feedbacks')">去查看</el-button>
             </li>
           </ul>
         </AdminSection>

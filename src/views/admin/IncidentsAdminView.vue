@@ -10,6 +10,7 @@
         <span v-if="noticeCount" class="meta-chip">提示 {{ noticeCount }}</span>
       </template>
       <template #actions>
+        <el-button size="small" :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
         <el-button type="primary" size="small" :icon="Plus" @click="handleCreate">发布</el-button>
       </template>
 
@@ -34,11 +35,11 @@
           <el-option label="全部状态" value="" />
           <el-option v-for="opt in statusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </el-select>
-        <el-button size="small" text :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
       </div>
 
       <!-- 宽屏：表格；列全部可伸缩，不会横向截断 -->
-      <el-table v-if="!isMobile" :data="filteredItems" style="width: 100%" v-loading="loading">
+      <AdminListSkeleton v-if="loading && !filteredItems.length" :rows="6" />
+      <el-table v-else-if="!isMobile" :data="filteredItems" style="width: 100%">
         <el-table-column label="标题" min-width="150">
           <template #default="{ row }">
             <div class="stack-cell">
@@ -75,15 +76,11 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" min-width="110" align="right">
+        <el-table-column label="操作" min-width="140" align="right">
           <template #default="{ row }">
             <div class="action-cell">
-              <el-tooltip content="编辑" placement="top" :show-after="300">
-                <el-button link type="primary" :icon="Edit" @click="handleEdit(row)" />
-              </el-tooltip>
-              <el-tooltip content="删除" placement="top" :show-after="300">
-                <el-button link type="danger" :icon="Delete" @click="handleDelete(row)" />
-              </el-tooltip>
+              <el-button size="small" type="primary" @click="handleEdit(row)">编辑</el-button>
+              <el-button size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -99,7 +96,7 @@
       </el-table>
 
       <!-- 窄屏：卡片列表 -->
-      <div v-else class="incident-cards" v-loading="loading">
+      <div v-else class="incident-cards">
         <div v-for="row in filteredItems" :key="row.id" class="incident-card" @click="handleEdit(row)">
           <div class="incident-top">
             <el-tag :type="typeTagMeta(row.type).tag" effect="light" size="small">
@@ -128,7 +125,7 @@
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑故障 / 维护 / 提示' : '发布故障 / 维护 / 提示'"
-      :width="isMobile ? '92%' : '620px'"
+      :width="isMobile ? '100%' : '560px'"
       :fullscreen="isMobile"
       :close-on-click-modal="false"
       destroy-on-close
@@ -242,11 +239,12 @@ import { ref, computed, onMounted, onUnmounted, reactive, watch } from 'vue';
 import { getIncidents, createIncident, updateIncident, deleteIncident, type Incident } from '../../services/admin';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
-  Plus, Edit, Delete, Search, Refresh,
+  Plus, Search, Refresh,
   WarningFilled, Tools, InfoFilled, BellFilled, Promotion, ChatDotRound,
   Link, Download, Clock, CircleCheckFilled, Star, Trophy, Setting, Monitor
 } from '@element-plus/icons-vue';
 import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
 
 const props = defineProps<{ embedded?: boolean }>();
 const embedded = props.embedded === true;

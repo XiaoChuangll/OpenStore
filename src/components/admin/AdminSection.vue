@@ -8,7 +8,9 @@
         <span class="section-title">{{ title }}</span>
         <slot name="meta" />
       </div>
-      <slot name="actions" />
+      <div class="section-actions">
+        <slot name="actions" />
+      </div>
     </div>
     <slot />
   </div>
@@ -69,6 +71,21 @@ withDefaults(
   min-width: 0;
 }
 
+/* 标题行右侧的操作按钮统一收成一排靠右 */
+.section-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+/* 按钮之间的间距统一交给上面的 gap，去掉 Element Plus 默认的兄弟按钮左边距 */
+.section-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .section-card.is-divided:not(.is-head-wrap) .section-left {
   overflow: hidden;
 }
@@ -93,5 +110,21 @@ withDefaults(
 
 .section-card.is-divided .section-title {
   white-space: nowrap;
+}
+
+/* 窄屏：标题行允许换行，按钮多了不会把标题挤变形或溢出屏幕 */
+@media (max-width: 768px) {
+  .section-head {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .section-card.is-divided:not(.is-head-wrap) .section-head {
+    flex-wrap: wrap;
+  }
+
+  .section-actions {
+    flex-wrap: wrap;
+  }
 }
 </style>

@@ -131,14 +131,15 @@ export default {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--el-color-primary-light-3), var(--el-color-primary));
-  color: white;
+  /* 纯色头像：不再用渐变 + 旧主色 rgb 阴影 */
+  background: var(--el-color-primary);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
   font-size: 18px;
-  box-shadow: 0 2px 6px rgba(var(--el-color-primary-rgb), 0.2);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
 }
 
 .content-col {
@@ -204,6 +205,14 @@ export default {
   margin-left: 20px; /* Indentation */
   padding-left: 16px;
   border-left: 2px solid var(--el-border-color-lighter);
+}
+
+/* 窄屏把每层缩进收小，嵌套几层后正文仍有足够宽度 */
+@media (max-width: 640px) {
+  .replies-container {
+    margin-left: 6px;
+    padding-left: 9px;
+  }
 }
 
 /* Adjust nested comments styles */

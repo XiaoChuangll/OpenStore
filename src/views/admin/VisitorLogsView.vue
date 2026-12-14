@@ -10,6 +10,7 @@
       <el-select-v2
         v-model="filterLocation"
         placeholder="筛选地区"
+        size="small"
         class="filter-select"
         clearable
         filterable
@@ -21,6 +22,7 @@
       <el-select-v2
         v-model="filterDevice"
         placeholder="筛选设备"
+        size="small"
         class="filter-select"
         clearable
         filterable
@@ -32,6 +34,7 @@
       <el-input
         v-model="filterIp"
         placeholder="筛选 IP"
+        size="small"
         class="filter-ip"
         clearable
         @keyup.enter="onSearch"
@@ -41,38 +44,61 @@
       <el-input
         v-model="filterPath"
         placeholder="搜索路径"
+        size="small"
         class="filter-input"
         clearable
         @keyup.enter="onSearch"
         @clear="onSearch"
       />
 
-      <el-button type="primary" :icon="Search" @click="onSearch">搜索</el-button>
+      <el-button size="small" type="primary" :icon="Search" @click="onSearch">搜索</el-button>
+    </div>
 
-      <div class="filter-actions">
+    <AdminSection title="访客日志" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ total }} 条</span>
+      </template>
+      <template #actions>
         <el-button
+          size="small"
           type="danger"
+          plain
           :icon="Delete"
           :disabled="selectedIds.length === 0"
           @click="handleDelete"
         >
           批量删除
         </el-button>
-        <el-button v-if="embedded" type="success" :icon="Download" @click="exportCsv">导出 CSV</el-button>
-      </div>
-    </div>
-
-    <el-card class="mb-4" shadow="hover">
-      <template #header>
-        <div class="card-header card-header-tabs">
-          <el-tabs v-model="activeTrendTab" class="trend-tabs">
-            <el-tab-pane label="概览" name="overview" />
-            <el-tab-pane label="行为类别" name="activity" />
-            <el-tab-pane label="比较" name="compare" />
-          </el-tabs>
-        </div>
+        <el-button v-if="embedded" size="small" type="success" plain :icon="Download" @click="exportCsv">导出 CSV</el-button>
       </template>
+
+      <el-tabs v-model="activeTrendTab" class="trend-tabs">
+        <el-tab-pane label="概览" name="overview" />
+        <el-tab-pane label="明细" name="activity" />
+        <el-tab-pane label="比较" name="compare" />
+      </el-tabs>
+
       <div v-show="activeTrendTab === 'overview'" class="trend-panel">
+        <!-- 区间小结：把上方趋势图的数字摊开 -->
+        <div class="overview-tiles">
+          <div class="overview-tile">
+            <span class="overview-tile-label">总访问量</span>
+            <strong class="overview-tile-value">{{ trendSummary.visits.toLocaleString() }}</strong>
+          </div>
+          <div class="overview-tile">
+            <span class="overview-tile-label">独立 IP</span>
+            <strong class="overview-tile-value">{{ trendSummary.uniqueIps.toLocaleString() }}</strong>
+          </div>
+          <div class="overview-tile">
+            <span class="overview-tile-label">日均访问</span>
+            <strong class="overview-tile-value">{{ trendSummary.dailyAvg.toLocaleString() }}</strong>
+          </div>
+          <div class="overview-tile">
+            <span class="overview-tile-label">单日峰值</span>
+            <strong class="overview-tile-value">{{ trendSummary.peak.toLocaleString() }}</strong>
+          </div>
+        </div>
+
         <div class="trend-title-bar">
           <div class="trend-title">访客趋势 · {{ trendLabel }}</div>
           <el-select v-model="trendRange" size="small" class="trend-select" @change="refreshTrend">
@@ -91,10 +117,11 @@
         <div v-if="hasActiveFilters" class="filter-status">
           <span class="filter-status-count">筛选后命中 {{ total }} 条</span>
           <span v-for="part in activeFilterSummary" :key="part" class="filter-status-chip">{{ part }}</span>
-          <el-button link type="primary" size="small" @click="clearAllFilters">清除筛选</el-button>
+          <el-button type="primary" plain size="small" @click="clearAllFilters">清除筛选</el-button>
         </div>
         <!-- 窄屏用卡片列表，避免列被挤压/截断 -->
-        <div v-if="isMobile" v-loading="loading">
+        <AdminListSkeleton v-if="loading && !activityItems.length" :rows="6" />
+        <div v-else-if="isMobile">
           <!-- 新访客记录是 WS 推来后 unshift 到最前面的，这里让它"冒出来" -->
           <TransitionGroup name="visitor-in" tag="div" class="activity-cards">
             <div
@@ -132,7 +159,6 @@
               :data="activityItems"
               stripe
               style="width: 100%"
-              v-loading="loading"
               class="activity-table"
               :row-class-name="rowClassName"
               :empty-text="emptyListText"
@@ -152,6 +178,13 @@
             <el-table-column prop="path" label="访问路径" min-width="150" show-overflow-tooltip :formatter="formatPath" />
             <el-table-column prop="location" label="地区" min-width="130" show-overflow-tooltip />
             <el-table-column prop="device" label="设备" min-width="140" show-overflow-tooltip />
+            <el-table-column label="操作" min-width="92" align="right">
+              <template #default="{ row }">
+                <div class="action-cell">
+                  <el-button size="small" type="primary" plain @click.stop="openIpHistory(row)">历史</el-button>
+                </div>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
         <div class="pagination">
@@ -259,12 +292,13 @@
         </div>
         <div ref="compareChartRef" class="chart-container compare-chart"></div>
       </div>
-    </el-card>
+    </AdminSection>
 
     <el-dialog
       v-model="ipHistoryVisible"
       :title="ipHistoryTitle"
-      :width="isMobile ? '92vw' : 'min(880px, 92vw)'"
+      :width="isMobile ? '100%' : '960px'"
+      :fullscreen="isMobile"
       append-to-body
       class="ip-history-dialog"
     >
@@ -275,7 +309,17 @@
           {{ ipHistory.startText }}
         </span>
       </div>
-      <div class="ip-history-list" :class="{ 'has-ua': hasUpstreamUa }" v-loading="ipHistoryLoading">
+      <div class="ip-history-head">
+        <span>时间</span>
+        <span>访问路径</span>
+        <span>设备 / 系统</span>
+      </div>
+      <AdminListSkeleton
+        v-if="ipHistoryLoading && !ipHistory.rows.length"
+        :rows="5"
+        :cols="['22%', '42%', '20%', '10%']"
+      />
+      <div v-else class="ip-history-list" :class="{ 'has-ua': hasUpstreamUa }">
         <div v-for="row in ipHistory.rows" :key="row.id" class="ip-history-row">
           <span class="ip-history-time">{{ formatTime(null, null, row.timestamp || '') }}</span>
           <span class="ip-history-path" :title="formatPath(null, null, row.path || '')">
@@ -305,6 +349,8 @@
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
 import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue';
 import {
   getVisitorStats,
@@ -520,6 +566,19 @@ const isMobile = ref(window.innerWidth < 768);
 const checkMobile = () => { isMobile.value = window.innerWidth < 768; };
 let unbindWS: (() => void) | null = null;
 const trendLabel = computed(() => trendRanges.find(r => r.key === trendRange.value)?.label || '最近30天');
+
+/** 概览用：当前趋势区间的明细数据（切换区间时更新，供区间小结使用） */
+const trendSeries = ref<Array<{ date: string; count: number; unique_ip: number }>>([]);
+const trendSummary = computed(() => {
+  const list = trendSeries.value;
+  const visits = list.reduce((sum, item) => sum + (item.count || 0), 0);
+  const uniqueIps = list.reduce((sum, item) => sum + (item.unique_ip || 0), 0);
+  const peak = list.reduce((max, item) => Math.max(max, item.count || 0), 0);
+  const range = trendRanges.find((r) => r.key === trendRange.value);
+  const days = range?.days || list.length || 1;
+  return { visits, uniqueIps, peak, dailyAvg: Math.round(visits / days) };
+});
+
 const compareLeftLabel = computed(() => compareRanges.find(r => r.key === compareLeftRange.value)?.label || '');
 const compareRightLabel = computed(() => compareRanges.find(r => r.key === compareRightRange.value)?.label || '');
 /** 两段等长区间里更近的那段（结束日更晚、offset 更小），重叠对比以它当基准 */
@@ -759,8 +818,13 @@ const handleDelete = async () => {
   }
 };
 
+/** 趋势 / 比较 是否已经拉过数据：切 tab 时不再重复请求，避免内容闪一下 */
+let trendLoaded = false;
+let compareLoaded = false;
+
 const refreshTrend = async () => {
   await updateChart(trendRange.value);
+  trendLoaded = true;
 };
 
 /** 按当前选中的区间取数：短窗口走小时粒度，其余走天粒度 */
@@ -782,6 +846,7 @@ const updateChart = async (rangeKey: string) => {
   const range = trendRanges.find(r => r.key === rangeKey);
   const hourly = range?.granularity === 'hour';
   const trend = await fetchTrendByRange(rangeKey);
+  trendSeries.value = trend;
   const echarts = await loadEcharts();
 
   if (!chartInstance) {
@@ -1111,16 +1176,19 @@ const loadCompare = async () => {
   compareLeftStats.value = summarizeTrend(leftTrend, leftDays, leftRange?.offset || 0);
   compareRightStats.value = summarizeTrend(rightTrend, rightDays, rightRange?.offset || 0);
   await updateCompareChart(leftTrend, rightTrend);
+  compareLoaded = true;
 };
 
 watch(activeTrendTab, async (val) => {
   if (val === 'overview') {
-    await refreshTrend();
-    nextTick(() => chartInstance?.resize());
+    if (!trendLoaded) await refreshTrend();
+    await nextTick();
+    chartInstance?.resize();
   }
   if (val === 'compare') {
-    await loadCompare();
-    nextTick(() => compareChartInstance?.resize());
+    if (!compareLoaded) await loadCompare();
+    await nextTick();
+    compareChartInstance?.resize();
   }
 });
 
@@ -1250,21 +1318,42 @@ const exportCsv = async () => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  margin-bottom: 10px;
-  font-size: 13px;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 
 .ip-history-location {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  background-color: var(--el-fill-color-light);
   font-weight: 600;
   color: var(--el-text-color-primary);
+}
+
+.ip-history-stat {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+/* 列表表头 + 内容：做成一张干净的表格卡片，与后台其他表格观感一致 */
+.ip-history-head {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 0 14px 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .ip-history-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   max-height: 60vh;
   min-height: 80px;
   overflow-y: auto;
@@ -1275,10 +1364,18 @@ const exportCsv = async () => {
   grid-template-columns: 148px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 4px 12px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background-color: var(--el-fill-color-lighter);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   font-size: 13px;
+  transition: background-color 0.16s ease;
+}
+
+.ip-history-row:last-child {
+  border-bottom: none;
+}
+
+.ip-history-row:hover {
+  background-color: var(--el-fill-color-lighter);
 }
 
 .ip-history-time {
@@ -1287,7 +1384,8 @@ const exportCsv = async () => {
 }
 
 .ip-history-path {
-  color: var(--el-text-color-regular);
+  color: var(--el-text-color-primary);
+  font-family: var(--el-font-family);
   word-break: break-all;
 }
 
@@ -1329,6 +1427,11 @@ const exportCsv = async () => {
 }
 
 @media (max-width: 560px) {
+  /* 窄屏表头藏起来，行内改成单列堆叠 */
+  .ip-history-head {
+    display: none;
+  }
+
   .ip-history-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1416,11 +1519,9 @@ const exportCsv = async () => {
 }
 .chart-container { width: 100%; height: 300px; }
 .filter-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.card-header-tabs {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 .trend-tabs {
   flex: 1;
@@ -1487,6 +1588,8 @@ const exportCsv = async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  /* 现在放在卡片内部：与下方 tab 内容留出间距 */
+  margin-bottom: 12px;
 }
 
 .filter-select {
@@ -1709,10 +1812,44 @@ const exportCsv = async () => {
 .mobile-pagination-controls :deep(.el-pagination__jump) {
   margin: 0 8px;
 }
+/* ---------- 概览下方：区间小结 + 时段 / 地区 ---------- */
+.overview-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.overview-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-lighter);
+  min-width: 0;
+}
+
+.overview-tile-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.overview-tile-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 768px) {
   .pagination {
     justify-content: center;
     padding: 10px 0;
+  }
+
+  .overview-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

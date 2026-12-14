@@ -397,7 +397,8 @@ watch(() => route.params.slug, () => {
 }
 .related-apps-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  /* min(100%, 280px)：窄屏（≤320）轨道不会比容器宽，避免横向溢出 */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
 }
 .comments-section {
@@ -564,45 +565,43 @@ watch(() => route.params.slug, () => {
 .article-content :deep(tr:last-child td) {
   border-bottom: none;
 }
-/* Dark mode adaptation for markdown-body */
-html.dark .markdown-body {
-  color: #c9d1d9;
+/*
+ * 暗色：github-markdown-css 的表格行 / 代码底色是写死的浅色。
+ * v-html 生成的节点没有 scope 属性，必须走 :deep 才能命中（原来写的 `html.dark .markdown-body table tr`
+ * 会被编译成 `tr[data-v-xxx]`，永远匹配不到）。
+ */
+html.dark .article-content :deep(table tr) {
+  background-color: transparent;
 }
-html.dark .markdown-body table tr {
-  background-color: #0d1117;
-  border-top-color: #30363d;
+
+html.dark .article-content :deep(table tr:nth-child(2n)) {
+  background-color: color-mix(in srgb, var(--el-fill-color) 55%, transparent);
 }
-html.dark .markdown-body table tr:nth-child(2n) {
-  background-color: #161b22;
+
+html.dark .article-content :deep(table th),
+html.dark .article-content :deep(table td) {
+  border-color: var(--el-border-color-lighter);
 }
-html.dark .markdown-body table th,
-html.dark .markdown-body table td {
-  border-color: #30363d;
+
+html.dark .article-content :deep(code) {
+  background-color: var(--el-fill-color);
 }
-html.dark .markdown-body code {
-  background-color: rgba(110, 118, 129, 0.4);
+
+html.dark .article-content :deep(pre) {
+  background-color: var(--el-fill-color-light);
 }
-html.dark .markdown-body pre {
-  background-color: #161b22;
+
+html.dark .article-content :deep(blockquote) {
+  color: var(--el-text-color-secondary);
+  border-left-color: var(--el-border-color);
 }
-html.dark .markdown-body blockquote {
-  color: #8b949e;
-  border-left-color: #30363d;
+
+html.dark .article-content :deep(hr) {
+  background-color: var(--el-border-color-lighter);
 }
-html.dark .markdown-body hr {
-  background-color: #30363d;
-}
-html.dark .markdown-body a {
-  color: #58a6ff;
-}
-html.dark .markdown-body h1,
-html.dark .markdown-body h2,
-html.dark .markdown-body h3,
-html.dark .markdown-body h4,
-html.dark .markdown-body h5,
-html.dark .markdown-body h6 {
-  color: #c9d1d9;
-  border-bottom-color: #21262d;
+
+html.dark .article-content :deep(a) {
+  color: var(--el-color-primary);
 }
 @media (max-width: 768px) {
   .article-detail-view {

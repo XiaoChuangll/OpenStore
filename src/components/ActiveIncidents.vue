@@ -218,11 +218,8 @@ onMounted(() => {
   gap: 12px;
   padding: 16px 20px 14px;
   border-bottom: 1px solid var(--el-border-color-lighter);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--tone-color) 6%, var(--el-bg-color)) 0%,
-    var(--el-bg-color) 100%
-  );
+  /* 头部不再做渐变：纯色浅底即可 */
+  background: color-mix(in srgb, var(--tone-color) 5%, var(--el-bg-color));
 }
 
 .type-icon {

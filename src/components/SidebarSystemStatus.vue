@@ -81,8 +81,8 @@ onBeforeUnmount(() => store.stop());
   margin: 0 0 8px;
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 14px;
-  background: linear-gradient(180deg, var(--el-fill-color-lighter) 0%, var(--el-bg-color) 100%);
+  border-radius: 10px;
+  background: var(--el-fill-color-lighter);
   cursor: pointer;
   transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }

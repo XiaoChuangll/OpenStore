@@ -2,7 +2,7 @@
   <el-card class="system-status-card" shadow="hover">
     <template #header>
       <div class="card-header">
-        <span class="header-title" @click="goToDetail">系统状态监控</span>
+        <span class="card-title header-title" @click="goToDetail">系统状态监控</span>
         <div class="status-summary">
           <el-tag
             :type="isMaintenance ? 'warning' : (isSystemOnline ? 'success' : 'danger')"

@@ -1,14 +1,15 @@
 <template>
   <div class="admin-view site-cards-admin">
-    <AdminSection title="页面卡片">
+    <AdminPageHeader :embedded="embedded" title="页面卡片" />
+    <AdminSection title="页面卡片" variant="plain">
       <template #meta>
-        <span class="meta-chip">共 {{ items.length }} 张</span>
+        <span class="section-count">共 {{ items.length }} 张</span>
         <span class="meta-chip">{{ activePageMeta.hint }}</span>
       </template>
       <template #actions>
         <div class="head-right">
           <span v-if="orderSaving" class="meta-chip is-saving">保存顺序…</span>
-          <el-button size="small" :icon="RefreshLeft" :loading="resetting" @click="resetCurrentPage">恢复默认</el-button>
+          <el-button size="small" plain :icon="RefreshLeft" :loading="resetting" @click="resetCurrentPage">恢复默认</el-button>
           <el-button size="small" :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
         </div>
       </template>
@@ -50,7 +51,7 @@
             {{ getStyle(item).span === 12 ? '半宽' : '全宽' }}
           </el-tag>
           <el-switch v-model="item.enabledBoolean" size="small" @change="toggleEnabled(item)" />
-          <el-button link type="primary" size="small" @click="editRow(item)">编辑</el-button>
+          <el-button type="primary" size="small" @click="editRow(item)">编辑</el-button>
         </li>
       </ul>
       <p v-else class="card-empty">该页面还没有可配置的卡片</p>
@@ -60,7 +61,7 @@
       </p>
     </AdminSection>
 
-    <el-dialog v-model="showDialog" title="编辑卡片" width="480px">
+    <el-dialog v-model="showDialog" title="编辑卡片" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <el-form label-position="top" :model="form">
         <el-form-item label="标题">
           <el-input v-model="form.title" />
@@ -157,6 +158,10 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, RefreshLeft } from '@element-plus/icons-vue';
 import { getSiteCards, reorderSiteCards, resetSiteCards, updateSiteCard, type SiteCard } from '../../services/admin';
 import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+
+const props = defineProps<{ embedded?: boolean }>();
+const embedded = props.embedded === true;
 
 type CardRow = SiteCard & { enabledBoolean: boolean };
 
@@ -190,6 +195,11 @@ const listRef = ref<HTMLElement | null>(null);
 const dockRef = ref<HTMLElement | null>(null);
 const dockWrapped = ref(false);
 let dockObserver: ResizeObserver | null = null;
+
+const isMobile = ref(window.innerWidth < 768);
+const checkMobile = () => {
+  isMobile.value = window.innerWidth < 768;
+};
 
 const form = ref({ title: '', enabledBoolean: true, page: 'system', key: '' });
 const formStyle = ref({
@@ -269,6 +279,7 @@ onMounted(async () => {
   measureDock();
 
   window.addEventListener('resize', measureDock);
+  window.addEventListener('resize', checkMobile);
   if (dockRef.value && typeof ResizeObserver !== 'undefined') {
     dockObserver = new ResizeObserver(measureDock);
     dockObserver.observe(dockRef.value);
@@ -562,12 +573,18 @@ const onRowPointerDown = (row: CardRow, event: PointerEvent) => {
 onBeforeUnmount(() => {
   stopListening();
   window.removeEventListener('resize', measureDock);
+  window.removeEventListener('resize', checkMobile);
   dockObserver?.disconnect();
   dockObserver = null;
 });
 </script>
 
 <style scoped>
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 .meta-chip {
   padding: 1px 8px;
   border-radius: 999px;

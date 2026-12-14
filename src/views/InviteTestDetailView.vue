@@ -20,7 +20,7 @@
               <span class="hero-ver-inline">v{{ summary.version_name }}<template v-if="buildText"> ({{ buildText }})</template></span>
             </h1>
             <div class="hero-tags">
-              <el-tag v-if="isMaintenance" type="warning" effect="light" size="small">维护中</el-tag>
+              <MaintenanceTag v-if="isMaintenance" />
               <el-tag v-if="summary.status === 0" type="success" effect="light" size="small">可加入测试</el-tag>
               <el-tag v-else :type="statusInfo(summary.status).type" effect="light" size="small">{{ statusInfo(summary.status).label }}</el-tag>
               <el-tag v-if="summary.is_listed_on_market" class="hero-listed" type="success" effect="light" size="small">已上架 · {{ summary.listed_pkg_name || '—' }}</el-tag>
@@ -172,10 +172,11 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { CopyDocument } from '@element-plus/icons-vue';
 import { useLayoutStore } from '../stores/layout';
-import { clearPageShareMeta, setPageShareMeta } from '../utils/page-share';
+import { clearPageShareMeta, setPageShareMeta, shareCurrentPage } from '../utils/page-share';
 import { goBackOrHome } from '../utils/route-scroll';
 import DeviceIcon, { type DeviceKind } from '../components/DeviceIcon.vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
+import MaintenanceTag from '../components/MaintenanceTag.vue';
 import { hmApi } from '../services/hm-api';
 import { isMaintenance } from '../services/upstream-status';
 
@@ -387,8 +388,8 @@ const goSibling = (t: any) => {
   if (t?.task_id) router.push({ name: 'invite-test-detail', params: { taskId: t.task_id } });
 };
 
-/** 分享按钮：复制当前页面链接 */
-const sharePage = () => copyText(window.location.href, '链接');
+/** 分享按钮：走全站统一的分享（支持系统分享，降级为复制链接） */
+const sharePage = () => shareCurrentPage('已复制邀测分享信息');
 
 /** 测试：优先呼起 AppTest 客户端，没有邀请码就呼起应用市场客户端 */
 const openTest = () => {
@@ -855,6 +856,11 @@ watch(taskId, fetchDetail, { immediate: true });
   }
   .hero-name {
     font-size: 17px;
+    /* 窄屏允许换行：长应用名不再被单行省略号截断 */
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
   }
   .hero-ver-inline {
     margin-left: 6px;

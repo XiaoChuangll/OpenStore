@@ -51,13 +51,19 @@
   color: var(--el-text-color-placeholder);
 }
 
-html .admin-view .el-table .action-cell {
+/* 表格操作列：按钮永远排一行、靠右对齐；列太窄时改为横向滚动而不是换行堆叠 */
+html .el-table .action-cell {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+
+/* 间距统一交给上面的 gap，去掉 Element Plus 默认的兄弟按钮左边距，避免一宽一窄 */
+html .el-table .action-cell .el-button + .el-button {
+  margin-left: 0;
 }
 
 /*

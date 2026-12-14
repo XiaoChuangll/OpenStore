@@ -34,7 +34,9 @@
     </div>
 
     <!-- Comment List -->
-    <div class="comment-list-container" v-loading="loading">
+    <div class="comment-list-container">
+      <!-- 首次加载用骨架占位：全站已隐藏 loading 转圈 -->
+      <el-skeleton v-if="loading && comments.length === 0" animated :rows="4" />
       <div class="list-header" v-if="comments.length > 0">
         <span class="comment-count">{{ total }} 条评论</span>
       </div>

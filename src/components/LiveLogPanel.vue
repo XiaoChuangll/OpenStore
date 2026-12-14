@@ -24,8 +24,8 @@
               v-if="formatTcpMetric(metrics.tcp)"
             > · <span :class="{ 'is-pressure': isTcpPressure(metrics.tcp) }">{{ formatTcpMetric(metrics.tcp) }}</span></template>
           </span>
-          <el-button link size="small" @click="togglePause">{{ paused ? '继续' : '暂停' }}</el-button>
-          <el-button link size="small" @click="clearLogs">清空</el-button>
+          <el-button type="primary" size="small" @click="togglePause">{{ paused ? '继续' : '暂停' }}</el-button>
+          <el-button type="danger" size="small" @click="clearLogs">清空</el-button>
         </div>
       </div>
 

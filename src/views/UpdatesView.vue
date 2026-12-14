@@ -1093,8 +1093,11 @@ const switchPrevFilter = () => {
   padding-bottom: 24px;
 }
 
-.apps-grid-container {
-  min-height: 810px;
+/* 防止翻页时高度跳动：只在桌面端兜底，手机上别留一大段空白 */
+@media (min-width: 940px) {
+  .apps-grid-container {
+    min-height: 810px;
+  }
 }
 
 .pagination-container {
@@ -1172,6 +1175,17 @@ const switchPrevFilter = () => {
 
   .page-subtitle {
     font-size: 12.5px;
+  }
+
+  /* 窄屏：标题行允许换行，右下的搜索框独占一行，不再被左边的标题/计数压扁 */
+  .group-title-row {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .group-title-right {
+    flex: 1 1 100%;
+    max-width: none;
   }
 }
 

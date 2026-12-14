@@ -275,6 +275,14 @@ html .el-dialog {
   padding: 4px;
 }
 
+/*
+ * 960px 这类宽弹窗在 769~991 的视口里会宽出屏幕。
+ * 非全屏弹窗统一留出 16px 边距（全屏弹窗有自己的 100% 宽度，不受影响）。
+ */
+html .el-dialog:not(.is-fullscreen) {
+  max-width: calc(100vw - 32px);
+}
+
 html .el-dialog__header {
   padding: 18px 20px 12px;
   margin-right: 0;
@@ -288,6 +296,9 @@ html .el-dialog__title {
 
 html .el-dialog__body {
   padding: 8px 20px 4px;
+  /* 内容超高时在弹窗内部滚动，底部按钮始终可见 */
+  max-height: 72vh;
+  overflow-y: auto;
 }
 
 html .el-dialog__footer {
@@ -363,37 +374,7 @@ html .el-table__body tr:hover > td.el-table__cell {
   background-color: var(--el-fill-color-light);
 }
 
-/* 表格内的行内操作：改为文字按钮 + hover 底色（国际化后台常见做法） */
-
-html .el-table .el-button:not(.is-link):not(.is-text) {
-  background-color: transparent;
-  border-color: transparent;
-  color: var(--el-text-color-regular);
-}
-
-html .el-table .el-button:not(.is-link):not(.is-text):hover {
-  background-color: var(--el-fill-color);
-  border-color: transparent;
-  color: var(--el-text-color-primary);
-}
-
-html .el-table .el-button--primary:not(.is-link):not(.is-text) {
-  color: var(--el-color-primary);
-}
-
-html .el-table .el-button--primary:not(.is-link):not(.is-text):hover {
-  background-color: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-}
-
-html .el-table .el-button--danger:not(.is-link):not(.is-text) {
-  color: var(--el-color-danger);
-}
-
-html .el-table .el-button--danger:not(.is-link):not(.is-text):hover {
-  background-color: var(--el-color-danger-light-9);
-  color: var(--el-color-danger);
-}
+/* 表格内的行内操作：保持 Element Plus 默认按钮样式（实心），不再拍平成文字按钮 */
 
 /* ---------- 分页器：轻量按钮（朴素变体与 background 变体都覆盖）---------- */
 

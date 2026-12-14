@@ -645,7 +645,7 @@
               </el-checkbox>
               <el-button round @click.stop="toggleSelectionMode">取消</el-button>
               <el-button
-                type="success"
+                type="primary"
                 round
                 :disabled="selectedTracks.length === 0"
                 @click.stop="executeBatchDownload"

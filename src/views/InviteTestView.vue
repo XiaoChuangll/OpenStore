@@ -27,7 +27,7 @@
             <span v-if="parseResult.task_id" class="parse-taskid">{{ parseResult.task_id }}</span>
           </div>
         </div>
-        <button v-if="parseResult.task_id" type="button" class="go-btn" @click="goParseDetail">详情</button>
+        <el-button v-if="parseResult.task_id" size="small" type="primary" @click="goParseDetail">详情</el-button>
       </div>
     </el-card>
 
@@ -37,7 +37,7 @@
         <div class="panel-head-left">
           <span class="panel-title">邀测任务</span>
           <span class="panel-hint">共 {{ total }} 个应用 · {{ totalTasks }} 个任务</span>
-          <el-tag v-if="isMaintenance" type="warning" size="small" effect="light">维护中</el-tag>
+          <MaintenanceTag v-if="isMaintenance" />
         </div>
       </div>
 
@@ -107,6 +107,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { hmApi } from '../services/hm-api';
 import { isMaintenance } from '../services/upstream-status';
+import MaintenanceTag from '../components/MaintenanceTag.vue';
 
 defineOptions({ name: 'InviteTestView' });
 
@@ -397,26 +398,6 @@ onMounted(fetchRecords);
   color: var(--el-text-color-placeholder);
 }
 
-.go-btn {
-  flex: none;
-  height: 28px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  background: var(--el-color-primary);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.go-btn:hover {
-  opacity: 0.9;
-}
-
 /* ---------- 列表 ---------- */
 .toolbar {
   display: flex;
@@ -552,9 +533,8 @@ onMounted(fetchRecords);
 .rec-task-chips {
   margin-top: 8px;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow: hidden;
 }
 
 .task-chip {

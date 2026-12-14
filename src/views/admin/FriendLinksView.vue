@@ -2,14 +2,18 @@
   <div class="admin-view">
     <AdminPageHeader :embedded="embedded" title="友情链接管理" />
 
-    <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="openCreate">新增链接</el-button>
-      <el-button :disabled="selectedIds.length===0" @click="batchEnable(true)">批量启用</el-button>
-      <el-button :disabled="selectedIds.length===0" @click="batchEnable(false)">批量禁用</el-button>
-      <el-button type="danger" :disabled="selectedIds.length===0" @click="batchDelete">批量删除</el-button>
-    </div>
+    <AdminSection title="链接列表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ total }} 条</span>
+      </template>
+      <template #actions>
+        <el-button size="small" plain :disabled="selectedIds.length===0" @click="batchEnable(true)">批量启用</el-button>
+        <el-button size="small" plain :disabled="selectedIds.length===0" @click="batchEnable(false)">批量禁用</el-button>
+        <el-button size="small" type="danger" plain :disabled="selectedIds.length===0" @click="batchDelete">批量删除</el-button>
+        <el-button type="primary" size="small" :icon="Plus" @click="openCreate">新增链接</el-button>
+      </template>
 
-    <el-table :data="items" @selection-change="onSelectionChange" style="width: 100%" stripe>
+      <el-table :data="items" @selection-change="onSelectionChange" style="width: 100%" stripe>
       <el-table-column type="selection" width="55" />
       <el-table-column label="图标" :width="isMobile ? 60 : 80">
         <template #default="{ row }">
@@ -27,8 +31,8 @@
       <el-table-column label="操作" :width="isMobile ? 140 : 220">
         <template #default="{ row }">
           <div class="action-cell">
-            <el-button size="small" @click="editRow(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
+            <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
           </div>
         </template>
       </el-table-column>
@@ -44,8 +48,9 @@
         @current-change="onPageChange"
       />
     </div>
+    </AdminSection>
 
-    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '90%' : '500px'">
+    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <el-form label-position="top" :model="form">
         <el-form-item label="名称"><el-input v-model="form.name" /></el-form-item>
         <el-form-item label="URL"><el-input v-model="form.url" /></el-form-item>
@@ -62,7 +67,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showDialog=false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -70,6 +75,7 @@
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Plus } from '@element-plus/icons-vue';
 import { getFriendLinks, createFriendLink, updateFriendLink, deleteFriendLink, batchFriendLinks, type FriendLink } from '../../services/admin';
@@ -93,6 +99,7 @@ onUnmounted(() => {
 });
 
 const showDialog = ref(false);
+const saving = ref(false);
 const dialogTitle = ref('新增链接');
 const editingId = ref<number | null>(null);
 const form = ref<{ name: string; url: string; icon_url: string; weight: number; enabled: number }>({ name: '', url: '', icon_url: '', weight: 0, enabled: 1 });
@@ -131,14 +138,19 @@ const editRow = (row: FriendLink) => {
   showDialog.value = true;
 };
 const save = async () => {
-  if (!form.value.name || !form.value.url) return;
-  if (editingId.value) {
-    await updateFriendLink(editingId.value, form.value);
-  } else {
-    await createFriendLink(form.value);
+  if (!form.value.name || !form.value.url || saving.value) return;
+  saving.value = true;
+  try {
+    if (editingId.value) {
+      await updateFriendLink(editingId.value, form.value);
+    } else {
+      await createFriendLink(form.value);
+    }
+    showDialog.value = false;
+    fetchList();
+  } finally {
+    saving.value = false;
   }
-  showDialog.value = false;
-  fetchList();
 };
 const remove = async (row: FriendLink) => {
   await deleteFriendLink(row.id);
@@ -167,6 +179,10 @@ const onPageChange = (p: number) => {
   margin-bottom: 12px;
   overflow-x: auto;
   padding-bottom: 2px;
+}
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 .pagination { display: flex; justify-content: flex-end; margin-top: 12px; }
 .icon-preview { width: 24px; height: 24px; border-radius: 6px; object-fit: contain; }

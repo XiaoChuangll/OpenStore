@@ -379,6 +379,8 @@ watch([categoryFilter, tagFilter], fetchList);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: auto;
   padding-top: 16px;
   border-top: 1px solid var(--el-border-color-lighter);
@@ -400,6 +402,7 @@ watch([categoryFilter, tagFilter], fetchList);
 
 .post-tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

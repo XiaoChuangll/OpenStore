@@ -5,18 +5,18 @@
     <!-- 公告分类：数量少，用紧凑的行列表代替表格 -->
     <AdminSection title="公告分类" variant="plain">
       <template #meta>
-        <span class="section-count">{{ categories.length }} 个</span>
+        <span class="section-count">共 {{ categories.length }} 个</span>
       </template>
       <template #actions>
-        <el-button size="small" :icon="Plus" @click="openCreateCategory">新增分类</el-button>
+        <el-button type="primary" size="small" :icon="Plus" @click="openCreateCategory">新增分类</el-button>
       </template>
       <div v-if="categories.length" class="category-list">
         <div v-for="row in categories" :key="row.id" class="category-item">
           <span class="category-name">{{ row.name }}</span>
           <span v-if="parentName(row)" class="category-parent">父级：{{ parentName(row) }}</span>
           <div class="category-actions">
-            <el-button link type="primary" :icon="Edit" @click="editCategory(row)" />
-            <el-button link type="danger" :icon="Delete" @click="removeCategory(row)" />
+            <el-button size="small" type="primary" @click="editCategory(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="removeCategory(row)">删除</el-button>
           </div>
         </div>
       </div>
@@ -29,6 +29,7 @@
         <span class="section-count">共 {{ total }} 条</span>
       </template>
       <template #actions>
+        <el-button size="small" :icon="Refresh" @click="fetchList">刷新</el-button>
         <el-button type="primary" size="small" :icon="Plus" @click="openCreate">新增公告</el-button>
       </template>
 
@@ -53,7 +54,6 @@
           <el-option label="已发布" value="published" />
           <el-option label="已下线" value="offline" />
         </el-select>
-        <el-button size="small" text :icon="Refresh" @click="fetchList">刷新</el-button>
       </div>
 
       <el-table :data="items" style="width: 100%">
@@ -85,10 +85,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" min-width="160" align="right">
+        <el-table-column label="操作" min-width="220" align="right">
           <template #default="{ row }">
             <div class="action-cell">
-              <el-button link type="primary" :icon="Edit" @click="editRow(row)" />
+              <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
               <el-button
                 v-if="row.status !== 'published'"
                 size="small"
@@ -103,7 +103,7 @@
                 plain
                 @click="offline(row)"
               >下线</el-button>
-              <el-button link type="danger" :icon="Delete" @click="remove(row)" />
+              <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -132,7 +132,7 @@
     <el-dialog
       v-model="showDialog"
       :title="dialogTitle"
-      :width="isMobile ? '100%' : '900px'"
+      :width="isMobile ? '100%' : '960px'"
       :fullscreen="isMobile"
       class="announcement-dialog"
     >
@@ -235,7 +235,7 @@
     </el-dialog>
 
     <!-- 分类编辑对话框 -->
-    <el-dialog v-model="showCatDialog" :title="catDialogTitle" :width="isMobile ? '90%' : '500px'">
+    <el-dialog v-model="showCatDialog" :title="catDialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <p class="dialog-hint">分类用来给公告分组；父分类可以留空表示顶级分类。</p>
       <el-form label-position="top" :model="catForm">
         <el-form-item label="名称" required>
@@ -249,7 +249,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showCatDialog=false">取消</el-button>
-        <el-button type="primary" @click="saveCategory">保存</el-button>
+        <el-button type="primary" :loading="catSaving" @click="saveCategory">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -259,7 +259,7 @@
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
 import { ref, onMounted, watch, computed, onUnmounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete, Search, Refresh } from '@element-plus/icons-vue';
+import { Plus, Search, Refresh } from '@element-plus/icons-vue';
 import { getAnnouncementCategories, createAnnouncementCategory, updateAnnouncementCategory, deleteAnnouncementCategory, getAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement, publishAnnouncement, offlineAnnouncement, type AnnouncementCategory, type Announcement } from '../../services/admin';
 import { createMarkdownRenderer } from '../../utils/markdown';
 import 'github-markdown-css/github-markdown-light.css';
@@ -280,6 +280,8 @@ const page = ref(1);
 const pageSize = ref(10);
 const total = ref(0);
 const saving = ref(false);
+/** 分类弹窗的保存锁 */
+const catSaving = ref(false);
 
 const showDialog = ref(false);
 const dialogTitle = ref('新增公告');
@@ -482,15 +484,21 @@ const onPageChange = (p: number) => { page.value = p; fetchList(); };
 const openCreateCategory = () => { catDialogTitle.value = '新增分类'; catEditingId.value = null; catForm.value = { name: '', parent_id: null }; showCatDialog.value = true; };
 const editCategory = (row: AnnouncementCategory) => { catDialogTitle.value = '编辑分类'; catEditingId.value = row.id; catForm.value = { name: row.name, parent_id: row.parent_id || null }; showCatDialog.value = true; };
 const saveCategory = async () => {
+  if (catSaving.value) return;
   if (!(catForm.value.name || '').trim()) {
     ElMessage.error('请输入分类名称');
     return;
   }
-  if (catEditingId.value) await updateAnnouncementCategory(catEditingId.value, catForm.value);
-  else await createAnnouncementCategory(catForm.value);
-  showCatDialog.value = false;
-  ElMessage.success('保存成功');
-  fetchCategories();
+  catSaving.value = true;
+  try {
+    if (catEditingId.value) await updateAnnouncementCategory(catEditingId.value, catForm.value);
+    else await createAnnouncementCategory(catForm.value);
+    showCatDialog.value = false;
+    ElMessage.success('保存成功');
+    fetchCategories();
+  } finally {
+    catSaving.value = false;
+  }
 };
 
 const removeCategory = (row: AnnouncementCategory) => {
@@ -522,7 +530,8 @@ const removeCategory = (row: AnnouncementCategory) => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  /* 右侧不留内边距：行内「编辑 / 删除」与标题行的「新增分类」按钮右边缘对齐 */
+  padding: 8px 0 8px 10px;
   border-radius: 8px;
   transition: background-color 0.2s ease;
 }
@@ -629,14 +638,6 @@ const removeCategory = (row: AnnouncementCategory) => {
 }
 
 /* 对话框样式 */
-.announcement-dialog :deep(.el-dialog__body) {
-  padding-top: 12px;
-  padding-bottom: 8px;
-  /* 内容高时对话框内部滚动，底部按钮始终可见 */
-  max-height: 72vh;
-  overflow-y: auto;
-}
-
 .announcement-form :deep(.el-form-item) {
   margin-bottom: 14px;
 }
@@ -874,10 +875,6 @@ const removeCategory = (row: AnnouncementCategory) => {
 
 /* 响应式调整 */
 @media (max-width: 768px) {
-  .announcement-dialog {
-    width: 95% !important;
-    max-width: 100%;
-  }
   .announcement-form :deep(.el-form-item__label) {
     padding-bottom: 4px;
   }

@@ -1,23 +1,27 @@
 <template>
   <div class="status-view">
     <!-- 总览：一眼看清整体可用性与关键指标 -->
-    <section class="overview" :class="isSystemHealthy ? 'is-healthy' : 'is-degraded'">
+    <section class="overview" :class="!initialized ? 'is-checking' : (isSystemHealthy ? 'is-healthy' : 'is-degraded')">
       <div class="overview-head">
         <div class="overview-status">
-          <span class="status-orb" :class="{ 'is-pulsing': isSystemHealthy }">
+          <span class="status-orb" :class="{ 'is-pulsing': initialized && isSystemHealthy }">
             <el-icon :size="22">
-              <CircleCheckFilled v-if="isSystemHealthy" />
-              <WarningFilled v-else />
+              <CircleCheckFilled v-if="initialized && isSystemHealthy" />
+              <WarningFilled v-else-if="initialized" />
+              <Refresh v-else />
             </el-icon>
           </span>
           <div class="overview-text">
             <h1 class="overview-title">
-              {{ isSystemHealthy ? '全部服务运行正常' : '部分接口出现异常' }}
+              {{ !initialized ? '正在检测服务状态…' : (isSystemHealthy ? '全部服务运行正常' : '部分接口出现异常') }}
             </h1>
             <p class="overview-sub">
-              服务 {{ onlineServices }} / {{ totalServices }} ·
-              页面接口 {{ okPages }} / {{ totalPages }} ·
-              每 {{ AUTO_INTERVAL }} 秒自动检测
+              <template v-if="initialized">
+                服务 {{ onlineServices }} / {{ totalServices }} ·
+                页面接口 {{ okPages }} / {{ totalPages }} ·
+                每 {{ AUTO_INTERVAL }} 秒自动检测
+              </template>
+              <template v-else>首次检测进行中，请稍候…</template>
             </p>
           </div>
         </div>
@@ -71,7 +75,7 @@
         v-for="svc in services"
         :key="svc.key"
         class="service-card"
-        :class="{ 'is-offline': !svc.online }"
+        :class="{ 'is-offline': initialized && !svc.online }"
       >
         <header class="service-head">
           <div class="service-identity">
@@ -83,9 +87,9 @@
               <code class="service-env">{{ svc.env }}</code>
             </div>
           </div>
-          <span class="status-pill" :class="svc.online ? 'is-online' : 'is-offline'">
+          <span class="status-pill" :class="svc.online ? 'is-online' : (initialized ? 'is-offline' : 'is-pending')">
             <span class="pill-dot"></span>
-            {{ svc.online ? '在线' : '离线' }}
+            {{ svc.online ? '在线' : (initialized ? '离线' : '检测中') }}
           </span>
         </header>
 
@@ -129,7 +133,7 @@
     <section class="page-checks">
       <header class="section-head">
         <h2 class="section-title">页面接口检测</h2>
-        <span class="section-count" :class="okPages === totalPages ? 'is-good' : 'is-bad'">
+        <span class="section-count" :class="!initialized ? '' : (okPages === totalPages ? 'is-good' : 'is-bad')">
           {{ okPages }} / {{ totalPages }} 正常
         </span>
       </header>
@@ -139,7 +143,7 @@
           v-for="page in pages"
           :key="page.key"
           class="page-row"
-          :class="{ 'is-offline': !page.online }"
+          :class="{ 'is-offline': initialized && !page.online }"
         >
           <span class="row-dot" :class="latencyTone(page.latency, page.online)"></span>
 
@@ -295,6 +299,8 @@ const okPages = computed(() => pages.value.filter((p) => p.online).length);
 const isSystemHealthy = computed(
   () => onlineServices.value === totalServices.value && okPages.value === totalPages.value
 );
+/** 首轮探测是否跑完：没跑完之前不能给出「正常 / 异常」结论，否则首屏必然显示成故障 */
+const initialized = ref(false);
 const isCheckingAny = computed(() => allProbes.value.some((p) => p.checking));
 
 const avgLatency = computed(() => {
@@ -373,6 +379,7 @@ const resetCountdown = () => {
 const runAllChecks = async () => {
   resetCountdown();
   await Promise.all(allProbes.value.map((probe) => checkProbe(probe)));
+  initialized.value = true;
 };
 
 const checkSingle = async (probe: Probe) => {
@@ -438,19 +445,18 @@ useActiveScope(startAutoCheck, stopAutoCheck);
   position: relative;
   padding: 20px 22px 18px;
   border: 1px solid var(--el-border-color-lighter);
-  border-radius: 18px;
+  border-radius: 16px;
   background-color: var(--el-bg-color);
-  background-image: radial-gradient(
-    130% 150% at 100% -30%,
-    color-mix(in srgb, var(--el-color-primary) 10%, transparent),
-    transparent 62%
-  );
-  box-shadow: var(--el-box-shadow-light);
   overflow: hidden;
 }
 
 .overview.is-degraded {
   --accent: var(--el-color-danger);
+}
+
+/* 首轮检测未完成：中性色，不给出「正常 / 异常」结论 */
+.overview.is-checking {
+  --accent: var(--el-color-info);
 }
 
 .overview-head {
@@ -477,12 +483,7 @@ useActiveScope(startAutoCheck, stopAutoCheck);
   flex-shrink: 0;
   border-radius: 14px;
   color: #fff;
-  background: linear-gradient(
-    140deg,
-    color-mix(in srgb, var(--accent) 78%, #fff),
-    var(--accent)
-  );
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 32%, transparent);
+  background: var(--accent);
 }
 
 .status-orb.is-pulsing::after {

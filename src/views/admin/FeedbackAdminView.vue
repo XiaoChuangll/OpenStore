@@ -2,28 +2,25 @@
   <div class="feedback-admin-view">
     <AdminPageHeader :embedded="embedded" title="用户反馈" />
 
-    <el-card>
-      <!-- 限频配置并进列表卡片的头部，用表单形态 -->
-      <div class="card-head">
-        <div class="head-left">
-          <span class="head-title">反馈列表</span>
-          <span class="head-count">共 {{ total }} 条</span>
-        </div>
-        <div class="head-right">
-          <el-button size="small" text :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
-          <el-button
-            size="small"
-            type="danger"
-            plain
-            :icon="Delete"
-            :disabled="selectedIds.length === 0"
-            @click="batchDelete"
-          >
-            批量删除{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
-          </el-button>
-        </div>
-      </div>
+    <AdminSection title="反馈列表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ total }} 条</span>
+      </template>
+      <template #actions>
+        <el-button size="small" :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
+        <el-button
+          size="small"
+          type="danger"
+          plain
+          :icon="Delete"
+          :disabled="selectedIds.length === 0"
+          @click="batchDelete"
+        >
+          批量删除{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+        </el-button>
+      </template>
 
+      <!-- 限频配置并进列表卡片，用表单形态 -->
       <div class="limit-strip">
         <el-form class="limit-form" label-position="left" @submit.prevent>
           <el-form-item label="提交限频" class="limit-form-item">
@@ -44,10 +41,10 @@
         </el-form>
       </div>
       <!-- 宽屏：完整表格；中屏：隐藏哈希/角色/环境，信息并入相邻格子 -->
+      <AdminListSkeleton v-if="loading && !items.length" :rows="6" />
       <el-table
-        v-if="!isMobile"
+        v-else-if="!isMobile"
         :data="items"
-        v-loading="loading"
         @selection-change="onSelectionChange"
         @cell-click="onCellClick"
       >
@@ -101,10 +98,19 @@
             </div>
           </template>
         </el-table-column>
+
+        <el-table-column label="操作" min-width="140" align="right">
+          <template #default="{ row }">
+            <div class="action-cell">
+              <el-button size="small" type="primary" @click.stop="onCellClick(row)">编辑</el-button>
+              <el-button size="small" type="danger" plain @click.stop="deleteRow(row)">删除</el-button>
+            </div>
+          </template>
+        </el-table-column>
       </el-table>
 
       <!-- 窄屏：一条反馈一张卡片，点击打开详情 -->
-      <div v-else class="feedback-cards" v-loading="loading">
+      <div v-else class="feedback-cards">
         <div
           v-for="row in items"
           :key="row.id"
@@ -142,7 +148,7 @@
 
         <p v-if="!items.length" class="table-empty">暂无反馈记录</p>
       </div>
-      <el-dialog v-model="detailDialogVisible" title="反馈详情" :width="isMobile ? '95%' : '700px'">
+      <el-dialog v-model="detailDialogVisible" title="反馈详情" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
         <div class="dialog-section">
           <div class="dialog-grid">
             <div class="dialog-row"><span class="label">ID</span><span class="value">{{ detailItem?.id }}</span></div>
@@ -200,12 +206,14 @@
           />
         </template>
       </div>
-    </el-card>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
 import { ref, onMounted, onUnmounted } from 'vue';
 import { getFeedbacks, deleteFeedbacks, updateFeedback, type Feedback } from '../../services/admin';
 import { getEnvVars, setEnvVar } from '../../services/api';
@@ -392,6 +400,17 @@ const batchDelete = async () => {
   }
 };
 
+/** 表格行内删除单条反馈（与批量删除同接口） */
+const deleteRow = async (row: Feedback) => {
+  try {
+    await ElMessageBox.confirm(`确认删除这条反馈？`, '提示', { type: 'warning' });
+    await deleteFeedbacks([row.id]);
+    ElMessage.success('已删除');
+    fetchList();
+  } catch (e) {
+  }
+};
+
 onMounted(() => {
   fetchList();
   fetchLimit();
@@ -408,46 +427,9 @@ onUnmounted(() => {
 .mt-2 { margin-top: 8px; }
 
 /* ---------- 列表卡片头部：标题 + 限频表单 ---------- */
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  /* 标题与右侧按钮必须同一行：空间不够时压缩左侧信息，不换行 */
-  flex-wrap: nowrap;
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-
-.head-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.head-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-  white-space: nowrap;
-}
-
-.head-count {
+.section-count {
   font-size: 12px;
   color: var(--el-text-color-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.head-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
 }
 
 /* 限频设置做成一条设置带，而不是孤立的一行表单 */
@@ -623,14 +605,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
-  .card-head {
-    align-items: flex-start;
-  }
-
-  .card-head { gap: 10px; }
-
-  .head-title { font-size: 14px; }
-
   .limit-form,
   .limit-form :deep(.el-form-item),
   .limit-form-item :deep(.el-form-item__content) {

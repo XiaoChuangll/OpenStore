@@ -1,20 +1,17 @@
 <template>
   <div class="admin-page settings-page">
-    <div class="page-header">
-      <h2 class="page-title">主题设置</h2>
-      <p class="page-subtitle">调整全站品牌配色，保存后立即生效</p>
-    </div>
+    <AdminPageHeader :embedded="embedded" title="主题设置" />
 
     <div class="settings-grid">
       <!-- 颜色变量 -->
       <AdminSection title="颜色变量">
         <template #meta>
-          <span class="meta-chip">{{ TOKENS.length }} 项</span>
+          <span class="section-count">共 {{ TOKENS.length }} 项</span>
         </template>
         <template #actions>
           <div class="head-right">
             <span v-if="isDirty" class="meta-chip is-dirty">未保存</span>
-            <el-button size="small" :icon="RefreshLeft" :disabled="!hasCustomColor" @click="resetTheme">
+            <el-button size="small" plain :icon="RefreshLeft" :disabled="!hasCustomColor" @click="resetTheme">
               恢复默认
             </el-button>
             <el-button size="small" type="primary" :icon="Check" :loading="saving" @click="saveTheme">
@@ -89,7 +86,7 @@
             />
             <el-button type="primary" size="small" :icon="Plus">新增</el-button>
             <el-button size="small" plain>导出</el-button>
-            <el-button type="danger" size="small" link :icon="Delete">删除</el-button>
+            <el-button type="danger" plain size="small" :icon="Delete">删除</el-button>
           </div>
 
           <!-- 列表 -->
@@ -99,7 +96,7 @@
               <span class="row-name">{{ row.name }}</span>
               <span class="row-sub">{{ row.sub }}</span>
               <el-tag :type="row.tone" size="small" effect="light">{{ row.status }}</el-tag>
-              <el-button type="primary" size="small" link>编辑</el-button>
+              <el-button type="primary" size="small">编辑</el-button>
             </li>
           </ul>
 
@@ -156,6 +153,10 @@ import { getSystemSettings, updateSystemSettings } from '../../services/admin';
 import { useThemeStore } from '../../stores/theme';
 import { buildColorVars, THEME_COLOR_TOKENS } from '../../utils/theme-color';
 import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+
+const props = defineProps<{ embedded?: boolean }>();
+const embedded = props.embedded === true;
 
 /**
  * 站点设计系统的默认配色（见 src/styles/tokens.css）。
@@ -327,9 +328,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-subtitle {
-  margin: 6px 0 0;
-  font-size: 13px;
+.section-count {
+  font-size: 12px;
   color: var(--el-text-color-secondary);
 }
 

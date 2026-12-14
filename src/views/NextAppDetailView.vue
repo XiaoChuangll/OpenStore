@@ -1,5 +1,26 @@
 <template>
-  <div class="app-detail-view" v-loading="loading">
+  <div class="app-detail-view">
+    <!-- 首次加载：按详情页形状给骨架，避免整页空白 -->
+    <div v-if="loading && !appDetail" class="detail-shell detail-skeleton">
+      <el-skeleton animated>
+        <template #template>
+          <div class="skel-header">
+            <el-skeleton-item variant="image" class="skel-icon" />
+            <div class="skel-title">
+              <el-skeleton-item variant="h1" style="width: 36%" />
+              <el-skeleton-item variant="text" style="width: 52%" />
+            </div>
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item v-for="i in 4" :key="`s-${i}`" variant="rect" class="skel-stat" />
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item variant="rect" class="skel-block" />
+            <el-skeleton-item variant="rect" class="skel-block" />
+          </div>
+        </template>
+      </el-skeleton>
+    </div>
     <div class="detail-shell" v-if="appDetail">
       <!-- 头部：图标 + 名称 + 关键指标 + 操作 -->
       <header class="hero-card">
@@ -604,6 +625,52 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 首次加载骨架：形状与详情页一致 */
+.detail-skeleton {
+  padding: 24px;
+}
+
+.skel-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.skel-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: 0 0 auto;
+}
+
+.skel-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.skel-stat {
+  flex: 1 1 110px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.skel-block {
+  flex: 1 1 260px;
+  height: 140px;
+  border-radius: 12px;
+}
+
 .app-detail-view {
   padding: 16px 20px 32px;
   max-width: 1120px;

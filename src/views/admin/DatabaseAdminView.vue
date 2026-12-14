@@ -2,8 +2,11 @@
   <div class="admin-view database-admin">
     <AdminPageHeader :embedded="embedded" title="数据管理" />
 
-    <!-- 概览：文件大小 / 表数量 / 总行数 / 空闲空间 -->
-    <div class="stat-grid" v-loading="loadingOverview">
+    <!-- 概览：文件大小 / 表数量 / 总行数 / 空闲空间；首次加载先给骨架 -->
+    <div v-if="loadingOverview && !overview" class="stat-grid">
+      <el-skeleton-item v-for="i in 4" :key="`sk-${i}`" variant="rect" class="stat-skeleton" />
+    </div>
+    <div v-else class="stat-grid">
       <div class="stat-card">
         <div class="stat-label">数据库大小</div>
         <div class="stat-value">{{ formatBytes(overview?.file.sizeBytes) }}</div>
@@ -38,15 +41,14 @@
       </div>
     </div>
 
-    <el-card class="mb-4" shadow="never">
-      <div class="card-header">
-        <h3>维护操作</h3>
+    <AdminSection title="维护操作" variant="plain">
+      <template #meta>
         <span class="muted">{{ overview?.sqlite.version ? 'SQLite ' + overview.sqlite.version : '' }}</span>
-      </div>
+      </template>
       <!-- 等宽网格：按钮宽度一致、换行后依然对齐，不会出现长短不齐的锯齿。
            按钮上不放 title：原生悬停提示又长又挡界面，标签本身已经说明干什么了。 -->
       <div class="action-grid">
-        <el-button :loading="loadingOverview" @click="loadOverview">刷新信息</el-button>
+        <el-button :icon="Refresh" :loading="loadingOverview" @click="loadOverview">刷新信息</el-button>
         <el-button :loading="busy === 'analyze'" @click="runMaintenance('analyze')">分析数据</el-button>
         <el-button :loading="busy === 'optimize'" @click="runMaintenance('optimize')">优化计划</el-button>
         <el-button :loading="busy === 'reindex'" @click="runMaintenance('reindex')">重建索引</el-button>
@@ -60,14 +62,17 @@
         <el-button type="warning" plain :loading="busy === 'vacuum'" @click="confirmVacuum">整理碎片</el-button>
         <el-button type="primary" :loading="backingUp" @click="downloadBackup">下载备份</el-button>
       </div>
-    </el-card>
+    </AdminSection>
 
-    <el-card class="mb-4" shadow="never">
-      <div class="card-header">
-        <h3>数据表</h3>
+    <AdminSection title="数据表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ filteredTables.length }} 张</span>
+      </template>
+      <div class="filter-bar">
         <el-input v-model="tableFilter" size="small" placeholder="筛选表名" clearable style="width: 180px" />
       </div>
-      <el-table :data="filteredTables" v-loading="loadingOverview" @row-click="openTable">
+      <AdminListSkeleton v-if="loadingOverview && !filteredTables.length" :rows="5" />
+      <el-table v-else :data="filteredTables" @row-click="openTable">
         <el-table-column prop="name" label="表名" min-width="160" show-overflow-tooltip />
         <el-table-column prop="rows" label="行数" min-width="100" align="right">
           <template #default="{ row }">{{ formatNumber(row.rows) }}</template>
@@ -76,17 +81,18 @@
         <el-table-column prop="indexes" label="索引" min-width="70" align="right" />
         <el-table-column label="操作" min-width="100" align="right">
           <template #default="{ row }">
-            <el-button size="small" @click.stop="openTable(row)">浏览</el-button>
+            <div class="action-cell">
+              <el-button size="small" type="primary" plain @click.stop="openTable(row)">浏览</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </AdminSection>
 
-    <el-card shadow="never">
-      <div class="card-header">
-        <h3>SQL 查询</h3>
+    <AdminSection title="SQL 查询" variant="plain">
+      <template #meta>
         <span class="muted">只读：仅 SELECT / WITH / EXPLAIN / PRAGMA，单条语句，最多返回 500 行</span>
-      </div>
+      </template>
       <el-input
         v-model="sql"
         type="textarea"
@@ -114,7 +120,7 @@
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </AdminSection>
 
     <!-- 表数据浏览 -->
     <el-drawer v-model="showTable" :title="tableData?.table || '表数据'" :size="isMobile ? '100%' : '860px'" destroy-on-close>
@@ -128,15 +134,16 @@
           @keyup.enter="reloadTable(1)"
         />
         <el-button size="small" type="primary" @click="reloadTable(1)">搜索</el-button>
-        <el-button size="small" :loading="loadingTable" @click="reloadTable(tableData?.page || 1)">刷新</el-button>
+        <el-button size="small" :icon="Refresh" :loading="loadingTable" @click="reloadTable(tableData?.page || 1)">刷新</el-button>
         <!-- 列多到放不下时给一句提示：滚动条收起来了，但很多人不知道还能左右滑 -->
         <span v-if="tableNeedsXScroll" class="scroll-hint muted">← 可左右滑动，共 {{ tableColCount }} 列</span>
       </div>
       <!-- 表的容器宽度要用 ResizeObserver 量出来：列宽按它摊，常见的 7~8 列表格就能一屏放下，不出横向滚动条 -->
       <div ref="tableAreaRef" class="table-area">
+        <AdminListSkeleton v-if="loadingTable && !(tableData?.rows || []).length" :rows="5" />
         <el-table
+          v-else
           :data="tableData?.rows || []"
-          v-loading="loadingTable"
           size="small"
           max-height="62vh"
           @sort-change="onSortChange"
@@ -197,6 +204,9 @@
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -528,8 +538,9 @@ const runQuery = async () => {
 .mt-3 { margin-top: 16px; }
 .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .toolbar--wrap { flex-wrap: wrap; }
-.card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.card-header h3 { margin: 0; font-size: 15px; }
+/* 数据表分区：计数 + 表名筛选 */
+.section-count { font-size: 12px; color: var(--el-text-color-secondary); }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .muted { color: var(--el-text-color-secondary); font-size: 12px; }
 .muted code { padding: 0 4px; border-radius: 4px; background: var(--el-fill-color-light); }
 
@@ -545,6 +556,12 @@ const runQuery = async () => {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
   background-color: var(--el-fill-color-lighter);
+}
+/* 概览首次加载的占位块：与 .stat-card 同高，避免布局跳动 */
+.stat-skeleton {
+  display: block;
+  height: 86px;
+  border-radius: 10px;
 }
 .stat-label { font-size: 12px; color: var(--el-text-color-secondary); }
 .stat-value { margin: 6px 0 4px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }

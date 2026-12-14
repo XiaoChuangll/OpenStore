@@ -17,26 +17,30 @@
     </template>
 
     <div :class="['insights-body', { 'is-single': !mapReady }]">
-      <div v-show="mapReady" ref="mapRef" class="insights-map"></div>
+      <div
+        v-show="mapReady"
+        ref="mapRef"
+        class="insights-map"
+        :class="{ 'is-switching': mapSwitching }"
+      ></div>
 
       <div class="insights-rank">
         <div class="rank-title">
-          <template v-if="scope === 'world'">国家 / 地区 Top {{ rankItems.length }}</template>
-          <template v-else>省份 Top {{ rankItems.length }}</template>
+          <template v-if="scope === 'world'">国家 / 地区</template>
+          <template v-else>省份</template>
         </div>
-        <div class="rank-list">
-          <div v-for="item in rankItems" :key="item.key" class="rank-item">
-            <span class="rank-name" :class="{ 'is-wide': scope === 'china' }">
-              {{ item.label }}
-            </span>
-            <span class="rank-bar">
-              <span class="rank-bar-fill" :style="{ width: barWidth(item.count) }"></span>
-            </span>
-            <span class="rank-count">{{ item.count.toLocaleString() }}</span>
-          </div>
+        <div ref="donutRef" class="insights-donut"></div>
+        <div class="donut-legend">
+          <span v-for="item in donutLegend" :key="item.key" class="legend-item">
+            <i class="legend-dot" :style="{ backgroundColor: item.color }"></i>
+            <span class="legend-name">{{ item.label }}</span>
+            <span class="legend-count">{{ item.count.toLocaleString() }}</span>
+          </span>
         </div>
-        <p v-if="scope === 'china' && unlocatedCn" class="rank-note">
-          另有 {{ unlocatedCn.toLocaleString() }} 次访问只能定位到国家、无法归属到省份
+        <p class="rank-note" :class="{ 'is-empty': !(scope === 'china' && unlocatedCn) }">
+          <template v-if="scope === 'china' && unlocatedCn">
+            另有 {{ unlocatedCn.toLocaleString() }} 次访问只能定位到国家、无法归属到省份
+          </template>
         </p>
       </div>
     </div>
@@ -76,6 +80,7 @@ const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '�
 
 const mapRef = ref<HTMLElement | null>(null);
 const heatRef = ref<HTMLElement | null>(null);
+const donutRef = ref<HTMLElement | null>(null);
 const loading = ref(false);
 const data = ref<VisitorInsights | null>(null);
 const mapReady = ref(false);
@@ -84,6 +89,7 @@ const themeStore = useThemeStore();
 
 let mapChart: echarts.ECharts | null = null;
 let heatChart: echarts.ECharts | null = null;
+let donutChart: echarts.ECharts | null = null;
 let resizeObserver: ResizeObserver | null = null;
 
 /** 当前主题下这套图该用的颜色（深浅两套，见 utils/chart-theme） */
@@ -91,18 +97,87 @@ const chartColors = () => visitorChartColors(themeStore.isDark);
 
 const days = computed(() => data.value?.days || 180);
 const total = computed(() => data.value?.total || 0);
-const countries = computed(() => (data.value?.countries || []).slice(0, 12));
-const provinces = computed(() => (data.value?.china?.provinces || []).slice(0, 12));
 const unlocatedCn = computed(() => data.value?.china?.unlocated || 0);
 
-const rankItems = computed(() =>
-  scope.value === 'world'
-    ? countries.value.map((item) => ({ key: item.code, label: item.code === 'UNKNOWN' ? '未知' : item.code, count: item.count }))
-    : provinces.value.map((item) => ({ key: item.name, label: item.name, count: item.count }))
-);
-const maxRank = computed(() => Math.max(1, ...rankItems.value.map((c) => c.count), 1));
+interface DonutItem {
+  key: string;
+  label: string;
+  count: number;
+}
 
-const barWidth = (count: number) => `${Math.max(3, Math.round((count / maxRank.value) * 100))}%`;
+/** 当前口径下所有地区（世界：国家/地区；中国：省份 + 无法定位） */
+const donutSource = computed<DonutItem[]>(() => {
+  if (scope.value === 'world') {
+    return (data.value?.countries || []).map((item) => ({
+      key: item.code,
+      label: item.code === 'UNKNOWN' ? '未知' : item.code,
+      count: item.count
+    }));
+  }
+  const items: DonutItem[] = (data.value?.china?.provinces || []).map((item) => ({
+    key: item.name,
+    label: item.name,
+    count: item.count
+  }));
+  if (unlocatedCn.value > 0) items.push({ key: '__unlocated__', label: '无法定位', count: unlocatedCn.value });
+  return items;
+});
+
+/** 外环最多展示「其余」的前 N 名，再往后合并成「其他」 */
+const DONUT_REST_TOP = 8;
+
+/**
+ * 双环：
+ * - 内环：第一名 vs 其余合计（真实占比，CN 太高时也不会被挤成一条缝）
+ * - 外环：其余部分的明细，按「其余合计」单独归一，小份额才看得清
+ */
+const donutRings = computed(() => {
+  const source = donutSource.value;
+  if (!source.length) return { inner: [] as DonutItem[], outer: [] as DonutItem[] };
+  const [first, ...rest] = source;
+  const restTotal = rest.reduce((sum, item) => sum + item.count, 0);
+
+  const inner: DonutItem[] = [{ ...first }];
+  if (restTotal > 0) inner.push({ key: '__rest__', label: '其他', count: restTotal });
+
+  let outer: DonutItem[] = [];
+  if (rest.length) {
+    if (rest.length <= DONUT_REST_TOP + 1) {
+      outer = rest;
+    } else {
+      const head = rest.slice(0, DONUT_REST_TOP);
+      const tail = rest.slice(DONUT_REST_TOP).reduce((sum, item) => sum + item.count, 0);
+      outer = [...head, { key: '__other__', label: '其他', count: tail }];
+    }
+  }
+
+  return { inner, outer };
+});
+
+const donutPalette = computed(() =>
+  themeStore.isDark
+    ? ['#4f86f7', '#7ba4fb', '#a9c4e8', '#3b6ea5', '#6e8fd6', '#9dbde6', '#5b7fc7', '#c3d5f2']
+    : ['#4f86f7', '#7ea6fb', '#a9c4e8', '#3b6ea5', '#5b8def', '#9dbde6', '#8fb5fb', '#c8d8f0']
+);
+
+/** 取色：第一名用主蓝，尾巴（其他 / 无法定位）用中性灰，其余按索引走蓝色系 */
+const donutColorFor = (item: DonutItem, idx: number) => {
+  if (item.key === '__other__' || item.key === '__rest__' || item.key === '__unlocated__') {
+    return themeStore.isDark ? '#5a6068' : '#c0c4cc';
+  }
+  const palette = donutPalette.value;
+  return palette[idx % palette.length];
+};
+
+/** 图例：第一名 + 外环明细，颜色与图上扇区一一对应 */
+const donutLegend = computed(() => {
+  const { inner, outer } = donutRings.value;
+  if (!inner.length) return [] as Array<DonutItem & { color: string }>;
+  return [
+    { ...inner[0], color: donutColorFor(inner[0], 0) },
+    ...outer.map((item, idx) => ({ ...item, color: donutColorFor(item, idx + 1) }))
+  ];
+});
 
 const fetchGeoJson = async (url: string) => {
   try {
@@ -189,8 +264,20 @@ const renderMap = async () => {
   }, true);
 };
 
-const handleScopeChange = () => {
-  void renderMap();
+const mapSwitching = ref(false);
+
+/**
+ * 切换世界/中国：先把旧地图淡出，渲染完新地图再淡入，
+ * 避免两张不同地图直接替换时「啪」地一下跳变。
+ */
+const handleScopeChange = async () => {
+  mapSwitching.value = true;
+  await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+  await renderMap();
+  await renderDonut();
+  // 等一帧，让浏览器先完成新地图的绘制再恢复透明度（这样才有淡入）
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  mapSwitching.value = false;
 };
 
 const renderHeat = async () => {
@@ -252,6 +339,81 @@ const renderHeat = async () => {
   });
 };
 
+const renderDonut = async () => {
+  if (!donutRef.value || !data.value) return;
+  const { inner, outer } = donutRings.value;
+  if (!inner.length) return;
+  await nextTick();
+  const colors = chartColors();
+  if (!donutChart) donutChart = echarts.init(donutRef.value, colors.isDark ? 'dark' : undefined);
+
+  const first = inner[0];
+  const total = inner.reduce((sum, item) => sum + item.count, 0) || 1;
+  const neutral = donutColorFor({ key: '__rest__', label: '', count: 0 }, 0);
+
+  const series: any[] = [
+    {
+      name: '总览',
+      type: 'pie',
+      radius: ['36%', '56%'],
+      center: ['50%', '50%'],
+      avoidLabelOverlap: false,
+      label: { show: false },
+      labelLine: { show: false },
+      itemStyle: { borderColor: 'transparent', borderWidth: 0 },
+      emphasis: { scale: true, scaleSize: 4 },
+      data: inner.map((item, idx) => ({
+        name: item.label,
+        value: item.count,
+        itemStyle: { color: idx === 0 ? donutColorFor(item, 0) : neutral }
+      }))
+    }
+  ];
+
+  // 其余部分的明细：单独归一，小份额才看得清
+  if (outer.length > 1) {
+    series.push({
+      name: '其余明细',
+      type: 'pie',
+      radius: ['60%', '82%'],
+      center: ['50%', '50%'],
+      avoidLabelOverlap: false,
+      label: { show: false },
+      labelLine: { show: false },
+      itemStyle: { borderColor: 'transparent', borderWidth: 0 },
+      emphasis: { scale: true, scaleSize: 4 },
+      data: outer.map((item, idx) => ({
+        name: item.label,
+        value: item.count,
+        itemStyle: { color: donutColorFor(item, idx + 1) }
+      }))
+    });
+  }
+
+  donutChart.setOption(
+    {
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'item',
+        formatter: (params: any) =>
+          `${params.name}：${Number(params.value || 0).toLocaleString()} 次（${params.percent}%）`
+      },
+      // 环中心放第一名占比，一眼看出集中度
+      title: {
+        text: `${Math.round((first.count / total) * 100)}%`,
+        subtext: first.label,
+        left: 'center',
+        top: 'middle',
+        itemGap: 2,
+        textStyle: { color: colors.text, fontSize: 16, fontWeight: 600 },
+        subtextStyle: { color: colors.text, fontSize: 11 }
+      },
+      series
+    },
+    true
+  );
+};
+
 const render = async () => {
   loading.value = true;
   try {
@@ -264,6 +426,7 @@ const render = async () => {
   if (!data.value) return;
 
   await renderMap();
+  await renderDonut();
   await renderHeat();
 };
 
@@ -274,8 +437,11 @@ const render = async () => {
     mapChart = null;
     heatChart?.dispose();
     heatChart = null;
+    donutChart?.dispose();
+    donutChart = null;
     if (!data.value) return;
     await renderMap();
+    await renderDonut();
     await renderHeat();
   }
 );
@@ -283,19 +449,22 @@ const render = async () => {
 const handleWindowResize = () => {
   mapChart?.resize();
   heatChart?.resize();
+  donutChart?.resize();
 };
 
 onMounted(() => {
   render();
   const observe = () => {
-    if (!mapRef.value && !heatRef.value) return;
+    if (!mapRef.value && !heatRef.value && !donutRef.value) return;
     resizeObserver?.disconnect();
     resizeObserver = new ResizeObserver(() => {
       mapChart?.resize();
       heatChart?.resize();
+      donutChart?.resize();
     });
     if (mapRef.value) resizeObserver.observe(mapRef.value);
     if (heatRef.value) resizeObserver.observe(heatRef.value);
+    if (donutRef.value) resizeObserver.observe(donutRef.value);
   };
   window.setTimeout(observe, 600);
   window.addEventListener('resize', handleWindowResize);
@@ -306,6 +475,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   mapChart?.dispose();
   heatChart?.dispose();
+  donutChart?.dispose();
 });
 </script>
 
@@ -359,6 +529,12 @@ onBeforeUnmount(() => {
 .insights-map {
   width: 100%;
   height: 340px;
+  /* 世界 / 中国切换时的淡出淡入 */
+  transition: opacity 0.18s ease;
+}
+
+.insights-map.is-switching {
+  opacity: 0;
 }
 
 .rank-title,
@@ -368,60 +544,47 @@ onBeforeUnmount(() => {
   margin-bottom: 10px;
 }
 
-.rank-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 320px;
-  overflow-y: auto;
+.insights-donut {
+  width: 100%;
+  height: 220px;
 }
 
-.rank-item {
+.donut-legend {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  /* 预留 3 行：切换世界/中国时图例换行数不同，也不会把卡片顶高 */
+  min-height: 76px;
+}
+
+.legend-item {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   font-size: 12px;
-}
-
-.rank-name {
-  /* 固定宽度：这样每一行的进度条起点、长度都完全对齐（原来还有一列宽度不定的 emoji 国旗） */
-  width: 46px;
-  flex: 0 0 auto;
+  line-height: 1.6;
   color: var(--el-text-color-regular);
 }
 
-.rank-name.is-wide {
-  width: 74px;
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.legend-count {
+  color: var(--el-text-color-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .rank-note {
   margin: 10px 0 0;
+  /* 预留两行高度：只有「中国」口径才有这段说明，切换时卡片高度不跳 */
+  min-height: 2.6em;
   font-size: 11.5px;
   line-height: 1.6;
   color: var(--el-text-color-placeholder);
-}
-
-.rank-bar {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background-color: var(--el-fill-color);
-  overflow: hidden;
-}
-
-.rank-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #3b6ea5, #4f86f7);
-}
-
-.rank-count {
-  width: 56px;
-  flex: 0 0 auto;
-  text-align: right;
-  color: var(--el-text-color-secondary);
-  font-variant-numeric: tabular-nums;
 }
 
 .insights-heat {
@@ -444,6 +607,10 @@ onBeforeUnmount(() => {
 
   .heat-chart {
     height: 190px;
+  }
+
+  .insights-donut {
+    height: 200px;
   }
 }
 </style>

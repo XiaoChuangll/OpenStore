@@ -244,19 +244,19 @@ const formatCount = (value: number) => {
 }
 
 .rb-bar > i.is-primary {
-  background: linear-gradient(90deg, var(--el-color-primary-light-5), var(--el-color-primary));
+  background: var(--el-color-primary);
 }
 
 .rb-bar > i.is-success {
-  background: linear-gradient(90deg, var(--el-color-success-light-5), var(--el-color-success));
+  background: var(--el-color-success);
 }
 
 .rb-bar > i.is-warning {
-  background: linear-gradient(90deg, var(--el-color-warning-light-5), var(--el-color-warning));
+  background: var(--el-color-warning);
 }
 
 .rb-bar > i.is-danger {
-  background: linear-gradient(90deg, var(--el-color-danger-light-5), var(--el-color-danger));
+  background: var(--el-color-danger);
 }
 
 .rb-value {

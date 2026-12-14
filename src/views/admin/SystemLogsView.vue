@@ -22,6 +22,17 @@
             </button>
           </el-tooltip>
           <el-button size="small" :icon="Refresh" :loading="loading" @click="fetchList">刷新</el-button>
+          <el-button
+            type="danger"
+            plain
+            size="small"
+            :icon="Delete"
+            :disabled="selectedIds.length === 0"
+            @click="handleDelete"
+          >
+            删除选中{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
+          </el-button>
+          <el-button type="danger" plain size="small" @click="handleClearAll">清空全部</el-button>
         </div>
       </template>
 
@@ -55,29 +66,15 @@
             :value="item.actor"
           />
         </el-select>
-
-        <div class="filter-actions">
-          <el-button
-            type="danger"
-            plain
-            size="small"
-            :icon="Delete"
-            :disabled="selectedIds.length === 0"
-            @click="handleDelete"
-          >
-            删除选中{{ selectedIds.length ? ` (${selectedIds.length})` : '' }}
-          </el-button>
-          <el-button type="danger" text size="small" @click="handleClearAll">清空全部</el-button>
-        </div>
       </div>
 
       <!-- 宽屏：表格；中屏：隐藏「操作人 / 详情」两列，信息并入相邻格子 -->
+      <AdminListSkeleton v-if="loading && !items.length" :rows="6" />
       <el-table
-        v-if="!isMobile"
+        v-else-if="!isMobile"
         ref="tableRef"
         :data="items"
         style="width: 100%"
-        v-loading="loading"
         row-key="id"
         class="log-table"
         @selection-change="handleSelectionChange"
@@ -144,7 +141,7 @@
       </el-table>
 
       <!-- 窄屏：一条日志一张卡片，点击展开完整详情 -->
-      <div v-else class="log-cards" v-loading="loading">
+      <div v-else class="log-cards">
         <div
           v-for="row in items"
           :key="row.id"
@@ -223,6 +220,7 @@ import { onWS } from '../../services/ws';
 import { Delete, Refresh, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
 
 const props = defineProps<{ embedded?: boolean }>();
 const embedded = props.embedded === true;

@@ -181,6 +181,15 @@ onUnmounted(() => {
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* 中宽屏：7 个页签平分后单行放不下，提前允许折行，别截成「应用下载…」 */
+@media (max-width: 1024px) {
+  .rank-tab {
+    white-space: normal;
+    text-overflow: clip;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 768px) {
   .rank-tab {
     /* 窄屏四个页签平分，长标签允许折两行，别被截成"应用下载…"看不懂 */

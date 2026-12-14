@@ -6,17 +6,17 @@
     <div class="meta-grid">
     <AdminSection title="文章分类" variant="plain">
       <template #meta>
-        <span class="section-count">{{ categories.length }} 个</span>
+        <span class="section-count">共 {{ categories.length }} 个</span>
       </template>
       <template #actions>
-        <el-button size="small" :icon="Plus" @click="openCreateCategory">新增分类</el-button>
+        <el-button type="primary" size="small" :icon="Plus" @click="openCreateCategory">新增分类</el-button>
       </template>
       <div v-if="categories.length" class="meta-list">
         <div v-for="row in categories" :key="row.id" class="meta-item">
           <span class="meta-name">{{ row.name }}</span>
           <div class="meta-actions">
-            <el-button link type="primary" :icon="Edit" @click="editCategory(row)" />
-            <el-button link type="danger" :icon="Delete" @click="removeCategory(row)" />
+            <el-button size="small" type="primary" @click="editCategory(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="removeCategory(row)">删除</el-button>
           </div>
         </div>
       </div>
@@ -26,10 +26,10 @@
     <!-- 标签管理 -->
     <AdminSection title="标签管理" variant="plain">
       <template #meta>
-        <span class="section-count">{{ tags.length }} 个</span>
+        <span class="section-count">共 {{ tags.length }} 个</span>
       </template>
       <template #actions>
-        <el-button size="small" :icon="Plus" @click="openCreateTag">新增标签</el-button>
+        <el-button type="primary" size="small" :icon="Plus" @click="openCreateTag">新增标签</el-button>
       </template>
       <div v-if="tags.length" class="meta-list">
         <div v-for="row in tags" :key="row.id" class="meta-item">
@@ -38,8 +38,8 @@
           <span v-if="row.group_name" class="meta-chip-text">{{ row.group_name }}</span>
           <span class="meta-chip-text">热度 {{ row.usage_count ?? 0 }}</span>
           <div class="meta-actions">
-            <el-button link type="primary" :icon="Edit" @click="editTag(row)" />
-            <el-button link type="danger" :icon="Delete" @click="removeTag(row)" />
+            <el-button size="small" type="primary" @click="editTag(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="removeTag(row)">删除</el-button>
           </div>
         </div>
       </div>
@@ -53,6 +53,7 @@
         <span class="section-count">共 {{ total }} 篇</span>
       </template>
       <template #actions>
+        <el-button size="small" :icon="Refresh" @click="fetchList">刷新</el-button>
         <el-button type="primary" size="small" :icon="Plus" @click="openCreate">新增文章</el-button>
       </template>
 
@@ -80,7 +81,6 @@
           <el-option label="已发布" value="published" />
           <el-option label="已下线" value="offline" />
         </el-select>
-        <el-button size="small" text :icon="Refresh" @click="fetchList">刷新</el-button>
       </div>
 
       <el-table :data="items" style="width: 100%">
@@ -113,10 +113,10 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" min-width="160" align="right">
+        <el-table-column label="操作" min-width="260" align="right">
           <template #default="{ row }">
             <div class="action-cell">
-              <el-button link type="primary" :icon="Edit" @click="editRow(row)" />
+              <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
               <el-button
                 v-if="row.status !== 'published'"
                 size="small"
@@ -125,8 +125,8 @@
                 @click="publish(row)"
               >发布</el-button>
               <el-button v-else size="small" type="warning" plain @click="offline(row)">下线</el-button>
-              <el-button size="small" text @click="openVersions(row)">版本</el-button>
-              <el-button link type="danger" :icon="Delete" @click="remove(row)" />
+              <el-button size="small" type="primary" plain @click="openVersions(row)">版本</el-button>
+              <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -151,7 +151,7 @@
       </div>
     </AdminSection>
 
-    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '100%' : '980px'" :fullscreen="isMobile || fullScreen" :class="['article-dialog', { 'is-editor-fullscreen': fullScreen || isMobile }]">
+    <el-dialog v-model="showDialog" :title="dialogTitle" :width="isMobile ? '100%' : '960px'" :fullscreen="isMobile || fullScreen" :class="['article-dialog', { 'is-editor-fullscreen': fullScreen }]">
       <el-form label-position="top" :model="form" class="article-form">
         <el-row :gutter="20">
           <el-col :span="24">
@@ -395,14 +395,14 @@
           <div class="autosave-tip" v-if="autoSaveTip">{{ autoSaveTip }}</div>
           <div class="footer-actions">
             <el-button @click="showDialog=false">取消</el-button>
-            <el-button @click="saveSnapshot" :disabled="!editingId">保存快照</el-button>
-            <el-button type="primary" @click="save">保存</el-button>
+            <el-button @click="saveSnapshot" :disabled="!editingId" :loading="snapshotSaving">保存快照</el-button>
+            <el-button type="primary" @click="save" :loading="saving">保存</el-button>
           </div>
         </div>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showCatDialog" :title="catDialogTitle" :width="isMobile ? '90%' : '500px'">
+    <el-dialog v-model="showCatDialog" :title="catDialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <el-form label-position="top" :model="catForm">
         <el-form-item label="名称"><el-input v-model="catForm.name" /></el-form-item>
         <el-form-item label="父分类">
@@ -413,11 +413,11 @@
       </el-form>
       <template #footer>
         <el-button @click="showCatDialog=false">取消</el-button>
-        <el-button type="primary" @click="saveCategory">保存</el-button>
+        <el-button type="primary" :loading="catSaving" @click="saveCategory">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showTagDialog" :title="tagDialogTitle" :width="isMobile ? '90%' : '500px'">
+    <el-dialog v-model="showTagDialog" :title="tagDialogTitle" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
       <el-form label-position="top" :model="tagForm">
         <el-form-item label="名称"><el-input v-model="tagForm.name" /></el-form-item>
         <el-form-item label="颜色">
@@ -427,18 +427,20 @@
       </el-form>
       <template #footer>
         <el-button @click="showTagDialog=false">取消</el-button>
-        <el-button type="primary" @click="saveTag">保存</el-button>
+        <el-button type="primary" :loading="tagSaving" @click="saveTag">保存</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showVersionDialog" title="版本管理" :width="isMobile ? '100%' : '820px'">
+    <el-dialog v-model="showVersionDialog" title="版本管理" :width="isMobile ? '100%' : '960px'" :fullscreen="isMobile">
       <el-table :data="versions" height="360">
         <el-table-column prop="created_at" label="时间" min-width="140" />
         <el-table-column prop="title" label="标题" />
-        <el-table-column label="操作" min-width="160">
+        <el-table-column label="操作" min-width="200" align="right">
           <template #default="{ row }">
-            <el-button size="small" @click="restoreVersion(row)">恢复</el-button>
-            <el-button size="small" @click="selectCompare(row)">加入对比</el-button>
+            <div class="action-cell">
+              <el-button size="small" type="primary" plain @click="selectCompare(row)">加入对比</el-button>
+              <el-button size="small" type="primary" @click="restoreVersion(row)">恢复</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -456,7 +458,7 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="showCompareDialog" title="版本对比" :width="isMobile ? '100%' : '980px'">
+    <el-dialog v-model="showCompareDialog" title="版本对比" :width="isMobile ? '100%' : '960px'" :fullscreen="isMobile">
       <div class="compare-container">
         <div class="compare-panel">
           <div class="compare-title">{{ compareTitleLeft }}</div>
@@ -486,7 +488,7 @@ import AdminSection from '../../components/admin/AdminSection.vue';
 import { createMarkdownRenderer, preBlockHighlight } from '../../utils/markdown';
 import 'github-markdown-css/github-markdown-light.css';
 import { useAuthStore } from '../../stores/auth';
-import { Picture, Plus, Edit, Delete, Search, Refresh } from '@element-plus/icons-vue';
+import { Picture, Plus, Search, Refresh } from '@element-plus/icons-vue';
 
 const props = defineProps<{ embedded?: boolean }>();
 const embedded = props.embedded === true;
@@ -515,6 +517,9 @@ const scheduled = ref<string | null>(null);
 const markdownMode = ref(false);
 const contentMarkdown = ref('');
 const fullScreen = ref(false);
+/** 保存 / 保存快照的提交锁：防重复点击，并给按钮 loading 态 */
+const saving = ref(false);
+const snapshotSaving = ref(false);
 const slugEdited = ref(false);
 const allowComments = ref(true);
 const authorList = ref<string[]>([]);
@@ -529,11 +534,13 @@ const showCatDialog = ref(false);
 const catDialogTitle = ref('新增分类');
 const catEditingId = ref<number | null>(null);
 const catForm = ref<Partial<BlogCategory>>({ name: '', parent_id: null });
+const catSaving = ref(false);
 
 const showTagDialog = ref(false);
 const tagDialogTitle = ref('新增标签');
 const tagEditingId = ref<number | null>(null);
 const tagForm = ref<Partial<BlogTag>>({ name: '', color: '', group_name: '' });
+const tagSaving = ref(false);
 
 const showVersionDialog = ref(false);
 const versions = ref<BlogVersion[]>([]);
@@ -802,7 +809,6 @@ const openCreate = () => {
   appOptions.value = [];
   seoKeywordsList.value = [];
   autoSaveTip.value = '';
-  fullScreen.value = true;
   restoreDraftIfAny();
   showDialog.value = true;
   startAutoSave();
@@ -871,7 +877,7 @@ const editRow = (row: Blog) => {
     }
   }
 
-  fullScreen.value = true;
+  fullScreen.value = false;
   slugEdited.value = true;
   autoSaveTip.value = '';
   showDialog.value = true;
@@ -902,14 +908,19 @@ const editCategory = (row: BlogCategory) => {
   showCatDialog.value = true;
 };
 const saveCategory = async () => {
-  if (!catForm.value.name) return;
-  if (catEditingId.value) {
-    await updateBlogCategory(catEditingId.value, catForm.value);
-  } else {
-    await createBlogCategory(catForm.value);
+  if (!catForm.value.name || catSaving.value) return;
+  catSaving.value = true;
+  try {
+    if (catEditingId.value) {
+      await updateBlogCategory(catEditingId.value, catForm.value);
+    } else {
+      await createBlogCategory(catForm.value);
+    }
+    showCatDialog.value = false;
+    fetchCategories();
+  } finally {
+    catSaving.value = false;
   }
-  showCatDialog.value = false;
-  fetchCategories();
 };
 const removeCategory = async (row: BlogCategory) => {
   await deleteBlogCategory(row.id);
@@ -929,14 +940,19 @@ const editTag = (row: BlogTag) => {
   showTagDialog.value = true;
 };
 const saveTag = async () => {
-  if (!tagForm.value.name) return;
-  if (tagEditingId.value) {
-    await updateBlogTag(tagEditingId.value, tagForm.value);
-  } else {
-    await createBlogTag(tagForm.value);
+  if (!tagForm.value.name || tagSaving.value) return;
+  tagSaving.value = true;
+  try {
+    if (tagEditingId.value) {
+      await updateBlogTag(tagEditingId.value, tagForm.value);
+    } else {
+      await createBlogTag(tagForm.value);
+    }
+    showTagDialog.value = false;
+    fetchTags();
+  } finally {
+    tagSaving.value = false;
   }
-  showTagDialog.value = false;
-  fetchTags();
 };
 const removeTag = async (row: BlogTag) => {
   await deleteBlogTag(row.id);
@@ -966,6 +982,8 @@ const resolveTagIds = async () => {
 };
 
 const save = async () => {
+  if (saving.value) return;
+  saving.value = true;
   try {
     if (!form.value.title) {
       ElMessage.error('标题不能为空');
@@ -1051,6 +1069,7 @@ const save = async () => {
   } catch (e: any) {
     ElMessage.error(e?.response?.data?.error || '保存失败');
   } finally {
+    saving.value = false;
     stopAutoSave();
   }
 };
@@ -1238,9 +1257,14 @@ const stopAutoSave = () => {
 };
 
 const saveSnapshot = async () => {
-  if (!editingId.value) return;
-  await createBlogVersion(editingId.value, snapshotPayload());
-  autoSaveTip.value = `已保存快照 ${new Date().toLocaleTimeString()}`;
+  if (!editingId.value || snapshotSaving.value) return;
+  snapshotSaving.value = true;
+  try {
+    await createBlogVersion(editingId.value, snapshotPayload());
+    autoSaveTip.value = `已保存快照 ${new Date().toLocaleTimeString()}`;
+  } finally {
+    snapshotSaving.value = false;
+  }
 };
 
 const openVersions = async (row: Blog) => {
@@ -1291,9 +1315,13 @@ const openCompare = () => {
   position: absolute !important;
 }
 .article-dialog.is-editor-fullscreen .el-dialog__body {
-  height: calc(100% - 54px);
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.article-dialog.is-editor-fullscreen .el-dialog__footer {
+  flex: 0 0 auto;
 }
 .article-dialog.is-editor-fullscreen .el-form {
   flex: 1;
@@ -1305,6 +1333,14 @@ const openCompare = () => {
   flex: 1;
   overflow: auto;
   min-height: 0;
+}
+
+/* 窄屏走原生全屏（100%）：不要 60px 的顶部偏移，否则弹窗不是真正全屏 */
+@media (max-width: 768px) {
+  .article-dialog.is-editor-fullscreen {
+    margin-top: 0 !important;
+    height: 100vh !important;
+  }
 }
 </style>
 
@@ -1408,7 +1444,8 @@ const openCompare = () => {
 .dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .autosave-tip { margin-right: auto; color: var(--el-text-color-secondary); font-size: 12px; }
 .footer-actions { display: flex; gap: 8px; }
-.version-compare-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.version-compare-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.version-compare-actions :deep(.el-select) { flex: 1 1 140px; min-width: 0; width: auto !important; }
 .compare-container { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .compare-panel { border: 1px solid var(--el-border-color); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
 .compare-title { padding: 8px 12px; background: var(--el-fill-color-lighter); font-size: 12px; }
@@ -1455,7 +1492,8 @@ const openCompare = () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 10px;
+  /* 右侧不留内边距：行内「编辑 / 删除」与标题行的「新增」按钮右边缘对齐 */
+  padding: 7px 0 7px 10px;
   border-radius: 8px;
   transition: background-color 0.2s ease;
 }

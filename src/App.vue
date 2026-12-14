@@ -1142,6 +1142,20 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   .mobile-nav-container {
     display: block;
   }
+  /*
+    窄屏把顶栏从 sticky 改成 fixed：
+    iOS 上 sticky 顶栏在滚动/回弹过程中会跟着内容轻微位移，fixed 则始终钉在视口顶部。
+    改成 fixed 后它脱离文档流，用容器的 padding-top 补回原来的高度，布局不变。
+  */
+  .header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+  }
+  .layout-container {
+    padding-top: 60px;
+  }
 }
 
 .mobile-nav-container.is-above-bar {

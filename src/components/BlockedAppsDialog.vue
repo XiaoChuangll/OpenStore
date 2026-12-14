@@ -2,7 +2,7 @@
   <el-dialog
     :model-value="modelValue"
     :title="'异常应用'"
-    :width="isMobile ? '92%' : '760px'"
+    :width="isMobile ? '100%' : '960px'"
     :fullscreen="isMobile"
     append-to-body
     @update:model-value="(v: boolean) => emit('update:modelValue', v)"
@@ -56,7 +56,7 @@
                 <span class="app-pkg">{{ row.pkg_name }}</span>
               </div>
               <el-tag v-if="isBlocked(row.pkg_name)" type="danger" size="small" effect="plain">已屏蔽</el-tag>
-              <el-button v-else link type="danger" @click="blockRow(row)">屏蔽</el-button>
+              <el-button v-else type="danger" size="small" @click="blockRow(row)">屏蔽</el-button>
             </div>
             <!-- 剩下的位置用骨架垫满，不留一块空白 -->
             <div v-for="i in resultSkeletonCount" :key="`idle-sk-${i}`" class="list-row list-row--skeleton is-idle">
@@ -73,7 +73,7 @@
       <section class="panel">
         <div class="panel-head">
           <span>已屏蔽 {{ items.length }} 个</span>
-          <el-button link size="small" :loading="loading" @click="loadItems">刷新</el-button>
+          <el-button type="primary" size="small" :loading="loading" @click="loadItems">刷新</el-button>
         </div>
 
         <div class="panel-body panel-body--blocked">
@@ -95,7 +95,7 @@
                 <span class="app-name">{{ item.name || item.package }}</span>
                 <span class="app-pkg">{{ item.package }}</span>
               </div>
-              <el-button link type="primary" @click="unblock(item.package)">取消屏蔽</el-button>
+              <el-button type="primary" size="small" @click="unblock(item.package)">取消屏蔽</el-button>
             </div>
             <div v-for="i in blockedSkeletonCount" :key="`blocked-idle-${i}`" class="list-row list-row--skeleton is-idle">
               <span class="app-icon app-icon--empty"></span>

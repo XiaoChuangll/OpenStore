@@ -1,15 +1,35 @@
 <template>
-  <div class="updates-app-detail-view" v-loading="loading">
+  <div class="updates-app-detail-view">
+    <!-- 首次加载：按详情页形状给骨架，避免整页空白 -->
+    <div v-if="loading && !appDetail" class="detail-container detail-skeleton">
+      <el-skeleton animated>
+        <template #template>
+          <div class="skel-header">
+            <el-skeleton-item variant="image" class="skel-icon" />
+            <div class="skel-title">
+              <el-skeleton-item variant="h1" style="width: 40%" />
+              <el-skeleton-item variant="text" style="width: 60%" />
+            </div>
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item v-for="i in 4" :key="`m-${i}`" variant="rect" class="skel-stat" />
+          </div>
+          <div class="skel-row">
+            <el-skeleton-item variant="rect" class="skel-block" />
+          </div>
+        </template>
+      </el-skeleton>
+    </div>
     <div v-if="appDetail" class="detail-container">
       <div class="detail-header">
-        <!-- 与「应用」页详情保持一致：分享 + 获取，两个按钮同尺寸 -->
+        <!-- 与「应用」页详情保持一致：获取 + 分享，两个按钮同尺寸、成组靠右 -->
+        <el-tooltip content="打开应用商店" placement="bottom" :show-after="200">
+          <el-button type="primary" round class="detail-action" @click="openAppGallery">获取</el-button>
+        </el-tooltip>
         <el-tooltip content="复制本页链接" placement="bottom" :show-after="200">
           <el-button round class="detail-action" aria-label="分享" @click="copyLink">
             <el-icon><HarmonyShareIcon /></el-icon>
           </el-button>
-        </el-tooltip>
-        <el-tooltip content="打开应用商店" placement="bottom" :show-after="200">
-          <el-button type="primary" round class="detail-action" @click="openAppGallery">获取</el-button>
         </el-tooltip>
       </div>
 
@@ -361,6 +381,55 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* 首次加载骨架：形状与详情页一致 */
+.detail-skeleton {
+  padding: 24px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  background: var(--el-bg-color);
+}
+
+.skel-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.skel-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  flex: 0 0 auto;
+}
+
+.skel-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.skel-stat {
+  flex: 1 1 110px;
+  height: 56px;
+  border-radius: 12px;
+}
+
+.skel-block {
+  flex: 1 1 100%;
+  height: 160px;
+  border-radius: 12px;
+}
+
 .updates-app-detail-view {
   padding: 20px;
   max-width: 1000px;
@@ -376,7 +445,7 @@ onBeforeUnmount(() => {
 
 .detail-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   gap: 12px;
 }
@@ -595,6 +664,21 @@ onBeforeUnmount(() => {
 @media (max-width: 900px) {
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  /* 窄屏：标题与副标题允许换行，不再单行省略；页面留白收一收 */
+  .updates-app-detail-view {
+    padding: 14px 14px 24px;
+  }
+
+  .app-name,
+  .app-subtitle {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
   }
 }
 </style>

@@ -25,12 +25,16 @@
             累计拦截 <b>{{ records.length }}</b> 次
           </span>
           <span class="summary-item muted">「拦截中」是内存状态，重启服务即清空；表里的记录会一直留着</span>
+          <span class="summary-actions">
+            <el-button size="small" type="danger" plain :loading="triggering" @click="triggerReal">触发拦截</el-button>
+            <el-button size="small" type="danger" plain :loading="clearing" @click="clearRecords">清空记录</el-button>
+          </span>
         </div>
 
+        <AdminListSkeleton v-if="loadingRecords && !records.length" :rows="6" />
         <el-table
-          v-if="!isMobile"
+          v-else-if="!isMobile"
           ref="tableRef"
-          v-loading="loadingRecords"
           :data="records"
           size="small"
           :max-height="tableHeight"
@@ -77,7 +81,7 @@
           </el-table-column>
           <el-table-column label="操作" width="76">
             <template #default="{ row }">
-              <el-button v-if="isActive(row)" link type="primary" @click="release(row.ip)">解封</el-button>
+              <el-button v-if="isActive(row)" type="primary" size="small" @click="release(row.ip)">解封</el-button>
             </template>
           </el-table-column>
           <template #empty>
@@ -86,7 +90,7 @@
         </el-table>
 
         <!-- 窄屏不用表格：8 列在手机上只能横向拖，改成卡片一眼看完 -->
-        <div v-else v-loading="loadingRecords" class="guard-cards">
+        <div v-else class="guard-cards">
           <div v-for="row in records" :key="row.id" class="guard-card">
             <div class="guard-card-top" @click="toggleCard(row.id)">
               <span class="card-ip">{{ row.ip }}</span>
@@ -110,10 +114,10 @@
             <div class="guard-card-foot">
               <span class="card-time">{{ formatTime(row.created_at) }}</span>
               <span class="card-foot-actions">
-                <el-button link type="primary" size="small" @click="toggleCard(row.id)">
+                <el-button type="primary" size="small" @click="toggleCard(row.id)">
                   {{ expandedCards.has(row.id) ? '收起' : '详情' }}
                 </el-button>
-                <el-button v-if="isActive(row)" link type="primary" size="small" @click="release(row.ip)">
+                <el-button v-if="isActive(row)" type="primary" size="small" @click="release(row.ip)">
                   解封
                 </el-button>
               </span>
@@ -139,7 +143,8 @@
           <el-button type="danger" :loading="banSaving" @click="submitBan">封禁</el-button>
         </div>
 
-        <div v-loading="loadingBans" class="ban-list">
+        <AdminListSkeleton v-if="loadingBans && !hardBans.length" :rows="4" />
+        <div v-else class="ban-list">
           <div v-for="item in hardBans" :key="item.ip" class="ban-row">
             <div class="ban-row-main">
               <span class="ban-row-ip">{{ item.ip }}</span>
@@ -150,7 +155,7 @@
             <div class="ban-row-sub">
               {{ item.reason || '未填原因' }} · 封于 {{ formatTime(item.created_at) }}
             </div>
-            <el-button link type="primary" size="small" @click="removeBan(item.ip)">解除</el-button>
+            <el-button type="primary" size="small" @click="removeBan(item.ip)">解除</el-button>
           </div>
           <p v-if="!loadingBans && hardBans.length === 0" class="guard-empty-inline">名单为空</p>
         </div>
@@ -169,7 +174,8 @@
           名单存在数据库里，没有内置默认值：<b>留空就不放行任何客户端</b>。
         </p>
 
-        <el-form v-loading="loadingAllow" label-position="top" class="guard-form">
+        <el-skeleton v-if="loadingAllow && !allowLoaded" animated :rows="3" />
+        <el-form v-else label-position="top" class="guard-form">
           <el-form-item label="放行的 UA 前缀">
             <el-input-tag
               v-model="allowTags"
@@ -197,7 +203,8 @@
           <code>**加粗**</code> 和 <code v-pre>{{site}}</code>（自动替换成本站地址）。
         </p>
 
-        <el-form v-loading="loadingConfig" label-position="top" class="guard-form">
+        <el-skeleton v-if="loadingConfig && !configLoaded" animated :rows="4" />
+        <el-form v-else label-position="top" class="guard-form">
           <el-form-item label="顶部标签">
             <el-input v-model="form.badge" maxlength="40" show-word-limit placeholder="429 · RATE LIMITED" />
           </el-form-item>
@@ -256,12 +263,13 @@
             HTTP {{ realResult.status }} · {{ realResult.ip }} · 第 {{ realResult.strikes }} 次 · 封禁
             {{ humanMs(realResult.blockMs) }}
           </span>
-          <el-button link type="primary" size="small" @click="resetPreview">回到示例预览</el-button>
+          <el-button type="primary" size="small" @click="resetPreview">回到示例预览</el-button>
         </div>
 
-        <div v-loading="previewing" class="guard-stage">
+        <div class="guard-stage">
           <iframe v-if="html" class="guard-frame" title="脚本护栏警告页预览" :srcdoc="html" sandbox="" />
-          <p v-else-if="!previewing" class="guard-empty">{{ previewError || '预览加载失败' }}</p>
+          <p v-else-if="previewing" class="guard-empty">预览生成中…</p>
+          <p v-else class="guard-empty">{{ previewError || '预览加载失败' }}</p>
         </div>
       </el-tab-pane>
 
@@ -270,21 +278,21 @@
     <template #footer>
       <template v-if="tab === 'allow'">
         <el-button :loading="loadingAllow" @click="loadAllow">刷新</el-button>
+        <el-button @click="emit('update:modelValue', false)">关闭</el-button>
         <el-button type="primary" :loading="savingAllow" :disabled="!allowLoaded" @click="saveAllow">
           保存
         </el-button>
       </template>
       <template v-else-if="tab === 'edit'">
         <el-button :loading="resetting" :disabled="!configLoaded" @click="restoreDefaults">恢复默认</el-button>
-        <el-button type="primary" :loading="saving" :disabled="!configLoaded" @click="save">保存并预览</el-button>
+        <el-button @click="emit('update:modelValue', false)">关闭</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!configLoaded" @click="save">保存</el-button>
       </template>
       <template v-else-if="tab === 'bans'">
         <el-button :loading="loadingBans" @click="loadBans">刷新</el-button>
         <el-button @click="emit('update:modelValue', false)">关闭</el-button>
       </template>
       <template v-else-if="tab === 'records'">
-        <el-button type="danger" :loading="triggering" @click="triggerReal">触发拦截</el-button>
-        <el-button type="danger" plain :loading="clearing" @click="clearRecords">清空记录</el-button>
         <el-button :loading="loadingRecords" @click="loadRecords">刷新</el-button>
         <el-button @click="emit('update:modelValue', false)">关闭</el-button>
       </template>
@@ -302,6 +310,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowRight } from '@element-plus/icons-vue';
 import ScriptGuardRecordDetail from './ScriptGuardRecordDetail.vue';
+import AdminListSkeleton from './admin/AdminListSkeleton.vue';
 import { decodePercentEncoded } from '../utils/text';
 import {
   getScriptGuardPreview,
@@ -365,13 +374,9 @@ const syncViewport = () => {
 };
 
 const isMobile = computed(() => viewport.w < 768);
-const isNarrow = computed(() => viewport.w < 1120);
 
-// 手机全屏、窄屏几乎占满，宽屏固定 880px
-// 桌面给足宽度：记录表最小列宽合计约 970px，比它窄就会把各列压成省略号
-const dialogWidth = computed(() =>
-  isMobile.value ? '92vw' : isNarrow.value ? '94vw' : 'min(1120px, 92vw)'
-);
+// 手机全屏（100%）；桌面统一 960px，跟后台大弹窗一致
+const dialogWidth = computed(() => (isMobile.value ? '100%' : '960px'));
 
 // 记录表高度跟着视口走：太高会顶出弹窗，太矮又看不全几行
 const tableHeight = computed(() => Math.max(240, Math.min(420, viewport.h - 380)));
@@ -935,6 +940,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncViewport));
 .summary-item.muted {
   color: var(--el-text-color-placeholder);
   font-size: 12px;
+}
+/* 记录区的操作按钮：从 footer 挪到统计行，footer 只留「刷新 / 关闭」 */
+.summary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.summary-actions .el-button + .el-button {
+  margin-left: 0;
 }
 .guard-table {
   border-radius: 10px;

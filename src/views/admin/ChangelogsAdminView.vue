@@ -2,8 +2,13 @@
   <div class="admin-view">
     <AdminPageHeader :embedded="embedded" title="更新日志管理" />
 
-    <el-card class="mb-4">
-      <div class="card-header"><h3>日志列表</h3><el-button type="primary" size="small" @click="openCreate">新增日志</el-button></div>
+    <AdminSection title="日志列表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ items.length }} 条</span>
+      </template>
+      <template #actions>
+        <el-button size="small" type="primary" :icon="Plus" @click="openCreate">新增日志</el-button>
+      </template>
       <el-table :data="items" stripe>
         <el-table-column prop="version" label="版本" min-width="96" />
         <el-table-column prop="release_date" label="发布日期" min-width="140">
@@ -18,25 +23,21 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" :min-width="isMobile ? 96 : 104" align="right">
+        <el-table-column label="操作" min-width="140" align="right">
           <template #default="{ row }">
             <div class="action-cell">
-              <el-tooltip content="编辑" placement="top" :show-after="300">
-                <el-button link type="primary" :icon="Edit" @click="editRow(row)" />
-              </el-tooltip>
-              <el-tooltip content="删除" placement="top" :show-after="300">
-                <el-button link type="danger" :icon="Delete" @click="remove(row)" />
-              </el-tooltip>
+              <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
+              <el-button size="small" type="danger" plain @click="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </AdminSection>
 
     <el-dialog
       v-model="showDialog"
       :title="dialogTitle"
-      :width="isMobile ? '100%' : '900px'"
+      :width="isMobile ? '100%' : '960px'"
       :fullscreen="isMobile"
       class="announcement-dialog"
     >
@@ -94,7 +95,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showDialog=false">取消</el-button>
-        <el-button type="primary" @click="save">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -102,9 +103,10 @@
 
 <script setup lang="ts">
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import { Plus } from '@element-plus/icons-vue';
 import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Edit, Delete } from '@element-plus/icons-vue';
 import { getChangelogs, createChangelog, updateChangelog, deleteChangelog } from '../../services/admin';
 import { onWS } from '../../services/ws';
 import type { Changelog } from '../../services/api';
@@ -118,6 +120,7 @@ const items = ref<Changelog[]>([]);
 const showDialog = ref(false);
 const dialogTitle = ref('新增日志');
 const editingId = ref<number | null>(null);
+const saving = ref(false);
 const form = ref<Partial<Changelog>>({ version: '', release_date: '', content_html: '' });
 const contentMarkdown = ref<string>('');
 
@@ -180,6 +183,8 @@ const editRow = (row: Changelog) => {
 
 const save = async () => {
   if (!form.value.version) { ElMessage.error('请输入版本号'); return; }
+  if (saving.value) return;
+  saving.value = true;
   try {
     form.value.content_markdown = contentMarkdown.value;
     form.value.content_html = md.render(contentMarkdown.value || '');
@@ -195,6 +200,8 @@ const save = async () => {
     fetchList();
   } catch (e: any) {
     ElMessage.error(e?.response?.data?.error || '保存失败');
+  } finally {
+    saving.value = false;
   }
 };
 
@@ -213,16 +220,12 @@ const formatTime = (time: string) => {
 
 <style scoped>
 .mb-4 { margin-bottom: 20px; }
-.card-header { 
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
-  margin-bottom: 16px; 
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
-.card-header h3 { margin: 0; font-size: 16px; font-weight: 600; }
 
 /* 复用 AnnouncementView 的编辑器样式 */
-.announcement-dialog :deep(.el-dialog__body) { padding-top: 20px; padding-bottom: 10px; }
 .announcement-form :deep(.el-form-item) { margin-bottom: 20px; }
 .editor-container { background: var(--el-fill-color-light); border-radius: 6px; padding: 16px; margin-top: 8px; }
 .editor-section { width: 100%; }
@@ -251,7 +254,6 @@ const formatTime = (time: string) => {
   background-color: transparent !important;
 }
 @media (max-width: 768px) {
-  .announcement-dialog { width: 95% !important; max-width: 100%; }
   .markdown-row { margin-left: 0 !important; margin-right: 0 !important; }
   .markdown-col { margin-bottom: 16px; }
   .markdown-col:last-child { margin-bottom: 0; }

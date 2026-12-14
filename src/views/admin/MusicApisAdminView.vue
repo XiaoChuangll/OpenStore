@@ -1,12 +1,19 @@
 <template>
-  <div class="music-apis-admin">
-    <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="importMonitors">导入接口</el-button>
-      <el-button type="primary" @click="checkAll" :loading="checking">一键检测</el-button>
-      <el-button type="success" @click="openDialog()">添加接口</el-button>
-    </div>
+  <div class="admin-view">
+    <AdminPageHeader :embedded="embedded" title="接口管理" />
 
-    <el-table :data="apis" style="width: 100%" stripe v-loading="loading">
+    <AdminSection title="接口列表" variant="plain">
+      <template #meta>
+        <span class="section-count">共 {{ apis.length }} 个</span>
+      </template>
+      <template #actions>
+        <el-button size="small" :icon="Odometer" :loading="checking" @click="checkAll">一键检测</el-button>
+        <el-button size="small" plain :icon="Upload" @click="importMonitors">导入接口</el-button>
+        <el-button size="small" type="primary" :icon="Plus" @click="openDialog()">添加接口</el-button>
+      </template>
+
+      <AdminListSkeleton v-if="loading && !apis.length" :rows="6" />
+      <el-table v-else :data="apis" style="width: 100%" stripe>
       <el-table-column prop="name" label="名称" :width="isMobile ? '' : 150" :min-width="isMobile ? 120 : ''" />
       <el-table-column v-if="!isMobile" prop="url" label="API URL" min-width="150">
         <template #default="{ row }">
@@ -34,28 +41,24 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="操作" :min-width="isMobile ? 104 : 132" align="right">
+      <el-table-column label="操作" :min-width="isMobile ? 180 : 200" align="right">
         <template #default="{ row }">
           <div class="action-cell">
-            <el-tooltip content="检测延迟" placement="top" :show-after="300">
-              <el-button link type="info" :icon="CircleCheck" :loading="row.checking" @click="checkApi(row)" />
-            </el-tooltip>
-            <el-tooltip content="编辑" placement="top" :show-after="300">
-              <el-button link type="primary" :icon="Edit" @click="openDialog(row)" />
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top" :show-after="300">
-              <el-button link type="danger" :icon="Delete" @click="handleDelete(row)" />
-            </el-tooltip>
+            <el-button size="small" type="primary" plain :loading="row.checking" @click="checkApi(row)">检测</el-button>
+            <el-button size="small" type="primary" @click="openDialog(row)">编辑</el-button>
+            <el-button size="small" type="danger" plain @click="handleDelete(row)">删除</el-button>
           </div>
         </template>
       </el-table-column>
     </el-table>
+    </AdminSection>
 
     <!-- Dialog -->
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? '编辑接口' : '添加接口'"
-      width="500px"
+      :width="isMobile ? '100%' : '560px'"
+      :fullscreen="isMobile"
     >
       <el-form :model="form" label-position="top">
         <el-form-item label="名称">
@@ -65,7 +68,7 @@
           <el-input v-model="form.url" placeholder="http://example.com:3000" />
         </el-form-item>
         <el-form-item label="类型">
-          <el-select v-model="form.type">
+          <el-select v-model="form.type" style="width: 100%">
             <el-option label="NeteaseCloudMusicApi" value="netease" />
           </el-select>
         </el-form-item>
@@ -80,12 +83,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitForm" :loading="submitting">
-            确定
-          </el-button>
-        </span>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitForm" :loading="submitting">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -93,8 +92,15 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
+import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import AdminSection from '../../components/admin/AdminSection.vue';
+import AdminListSkeleton from '../../components/admin/AdminListSkeleton.vue';
+
+const props = defineProps<{ embedded?: boolean }>();
+const embedded = props.embedded === true;
+
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Edit, Delete, CircleCheck } from '@element-plus/icons-vue';
+import { Plus, Odometer, Upload } from '@element-plus/icons-vue';
 import {
   getAdminMusicApis,
   createMusicApi,
@@ -310,6 +316,10 @@ const importMonitors = async () => {
 .text-success { color: var(--el-color-success); }
 .text-warning { color: var(--el-color-warning); }
 .text-danger { color: #f56c6c; }
+.section-count {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
 .action-cell {
   display: flex;
   align-items: center;
