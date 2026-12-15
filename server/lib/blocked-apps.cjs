@@ -29,4 +29,40 @@ const invalidateBlockedAppsCache = () => {
   blockedAppsCache.at = 0;
 };
 
-module.exports = { loadBlockedAppPackages, invalidateBlockedAppsCache };
+/** 从一条榜单/列表记录里取包名（不同接口字段名不完全一致） */
+const pkgOfRow = (row) => {
+  if (!row || typeof row !== 'object') return '';
+  return String(row.pkg_name || row.package || (row.app && row.app.pkg_name) || '').toLowerCase();
+};
+
+/**
+ * 递归剔除响应里被屏蔽的应用（榜单 / 列表类返回）。
+ * 以「数组里的对象带包名字段」为准，各种榜单结构都能命中；返回是否改动过。
+ */
+const stripBlockedAppRows = (node, blocked) => {
+  if (!blocked || !blocked.size) return false;
+  if (Array.isArray(node)) {
+    let changed = false;
+    for (let i = node.length - 1; i >= 0; i -= 1) {
+      const item = node[i];
+      const pkg = pkgOfRow(item);
+      if (pkg && blocked.has(pkg)) {
+        node.splice(i, 1);
+        changed = true;
+        continue;
+      }
+      if (stripBlockedAppRows(item, blocked)) changed = true;
+    }
+    return changed;
+  }
+  if (node && typeof node === 'object') {
+    let changed = false;
+    for (const key of Object.keys(node)) {
+      if (stripBlockedAppRows(node[key], blocked)) changed = true;
+    }
+    return changed;
+  }
+  return false;
+};
+
+module.exports = { loadBlockedAppPackages, invalidateBlockedAppsCache, stripBlockedAppRows };

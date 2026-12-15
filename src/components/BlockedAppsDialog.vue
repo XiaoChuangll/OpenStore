@@ -10,7 +10,7 @@
   >
     <div class="blocked-dialog">
       <p class="blocked-hint">
-        加进来的应用不会出现在首页 / 应用列表里（搜索时仍然能搜到）；用于屏蔽上游拉回来的脏数据。
+        加进来的应用不会出现在应用列表与各类榜单里（搜索时仍然能搜到）；用于屏蔽上游拉回来的脏数据。
       </p>
 
       <div class="blocked-search">
@@ -162,11 +162,46 @@ const loadItems = async () => {
   loading.value = true;
   try {
     items.value = await getBlockedApps();
+    void backfillMissingInfo(items.value);
   } catch {
     ElMessage.error('读取屏蔽列表失败');
   } finally {
     loading.value = false;
   }
+};
+
+/**
+ * 早期「直接屏蔽」只存了包名，列表里只有一串包名。
+ * 打开时补查一次名称 / 图标并写回，之后就能正常显示图标和名称。
+ */
+const backfillMissingInfo = async (list: BlockedApp[]) => {
+  const missing = list.filter((item) => !item.name || !item.icon_url).slice(0, 10);
+  if (!missing.length) return;
+
+  await Promise.all(
+    missing.map(async (item) => {
+      const info = await lookupAppByPackage(item.package);
+      if (!info?.name && !info?.icon_url) return;
+      try {
+        await blockApp({
+          package: item.package,
+          name: info.name || undefined,
+          icon_url: info.icon_url || undefined,
+          note: item.note ?? undefined
+        });
+        const idx = items.value.findIndex((it) => it.package === item.package);
+        if (idx !== -1) {
+          items.value[idx] = {
+            ...items.value[idx],
+            name: info.name || items.value[idx].name,
+            icon_url: info.icon_url || items.value[idx].icon_url
+          };
+        }
+      } catch {
+        /* 补查失败就保持原样 */
+      }
+    })
+  );
 };
 
 const handleSearch = async () => {
@@ -177,7 +212,10 @@ const handleSearch = async () => {
   await runSearch();
 };
 
-/** 实际的搜索请求：只把最后一次的结果写回，避免快速输入时旧响应覆盖新结果 */
+/**
+ * 实际搜索：只把最后一次的结果写回，避免快速输入时旧响应覆盖新结果。
+ * 关键词看起来像包名（如 com.sina.news.hm）时按包名查，否则按应用名查。
+ */
 const runSearch = async () => {
   const value = keyword.value.trim();
   if (!value) {
@@ -193,7 +231,7 @@ const runSearch = async () => {
       page_size: 20,
       sort: 'download_count',
       desc: true,
-      search_key: 'name',
+      search_key: keywordLooksLikePackage.value ? 'pkg_name' : 'name',
       search_value: value,
       search_exact: false,
       // 列表只展示图标 + 名称 + 包名，简略信息就够
@@ -209,13 +247,31 @@ const runSearch = async () => {
   }
 };
 
+/** 按包名精确查一条应用信息（直接屏蔽时用来补名称 / 图标，避免列表里只有一串包名） */
+const lookupAppByPackage = async (pkg: string): Promise<SearchResult | null> => {
+  try {
+    const body = await hmApi.get<any>('/apps/list/1', {
+      page_size: 1,
+      search_key: 'pkg_name',
+      search_value: pkg,
+      search_exact: true,
+      detail: false
+    });
+    return ((body?.data?.data || []) as SearchResult[])[0] || null;
+  } catch {
+    return null;
+  }
+};
+
 const blockRow = async (row: SearchResult) => {
   if (!row.pkg_name) return;
   await submitBlock({ package: row.pkg_name, name: row.name, icon_url: row.icon_url });
 };
 
 const blockByKeyword = async () => {
-  await submitBlock({ package: keyword.value.trim() });
+  const pkg = keyword.value.trim();
+  const info = await lookupAppByPackage(pkg);
+  await submitBlock({ package: pkg, name: info?.name, icon_url: info?.icon_url });
 };
 
 const submitBlock = async (payload: { package: string; name?: string; icon_url?: string }) => {

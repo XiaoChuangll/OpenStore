@@ -3,13 +3,16 @@
  */
 const express = require('express');
 const path = require('path');
+const axios = require('axios');
 const { getClientIp } = require('../lib/client-ip.cjs');
 const { createProxy } = require('../lib/proxy.cjs');
-const { loadBlockedAppPackages } = require('../lib/blocked-apps.cjs');
+const { loadBlockedAppPackages, stripBlockedAppRows } = require('../lib/blocked-apps.cjs');
 const { isBrowseAppQuery } = require('../lib/browse-query.cjs');
 const { assertPublicOutboundUrl, requestWithSafeRedirects, assertAllowedProxyTarget } = require('../lib/outbound-guard.cjs');
 const { MUSIC_PROXY_MAX_BYTES, acquireMusicProxySlot } = require('../lib/music-proxy.cjs');
-const { MEDIA_STREAM_IDLE_MS, MEDIA_STREAM_MAX_MS, attachStreamGuards } = require('../lib/upstream-http.cjs');
+const { MEDIA_STREAM_IDLE_MS, MEDIA_STREAM_MAX_MS, UPSTREAM_TIMEOUT_MS, attachStreamGuards } = require('../lib/upstream-http.cjs');
+const { UPSTREAM_USER_AGENT } = require('../lib/config.cjs');
+const { pushLiveLog } = require('../lib/live-log.cjs');
 
 const router = express.Router();
 
@@ -41,6 +44,41 @@ router.use('/api/v0', (req, res, next) => {
     req.body = { and: [...base, ...exclusions] };
 
     next();
+  });
+});
+
+/*
+ * 榜单类接口（GET /api/v0/rankings/*）：屏蔽名单里的应用不参与排行展示。
+ * 榜单是整包返回，不好像 /apps/query 那样把条件下推给上游，
+ * 这里直接把响应里被屏蔽的应用剔掉即可；带关键词的搜索走 /apps/query，
+ * 不经过这里，所以被屏蔽的应用仍然能搜到。
+ */
+router.get(/^\/api\/v0\/rankings\//, async (req, res, next) => {
+  loadBlockedAppPackages(async (blocked) => {
+    if (!blocked.size) return next();
+
+    const startedAt = Date.now();
+    const url = req.originalUrl;
+    try {
+      const upstream = await axios.get(`${process.env.VITE_API_TARGET || 'https://shenjack.top:10003'}${url}`, {
+        headers: { 'user-agent': UPSTREAM_USER_AGENT, accept: 'application/json' },
+        timeout: UPSTREAM_TIMEOUT_MS,
+        validateStatus: () => true,
+        responseType: 'json'
+      });
+      const ms = Date.now() - startedAt;
+      pushLiveLog(upstream.status >= 500 ? 'error' : upstream.status >= 400 ? 'warn' : 'info',
+        `GET ${url} → ${upstream.status} · ${ms}ms`,
+        { kind: 'upstream', method: 'GET', path: url, status: upstream.status, ms }
+      );
+      if (upstream.status >= 400) return next();
+      const payload = upstream.data;
+      stripBlockedAppRows(payload, blocked);
+      res.status(200).json(payload);
+    } catch {
+      // 过滤失败就退回通用代理，不影响正常访问
+      next();
+    }
   });
 });
 
