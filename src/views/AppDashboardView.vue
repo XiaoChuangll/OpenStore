@@ -115,7 +115,7 @@
               loading="lazy"
               decoding="async"
               referrerpolicy="no-referrer"
-              @error="dropShot(shot.url)"
+              @error="handleShotError(shot.url)"
             />
           </button>
         </div>
@@ -240,6 +240,7 @@
           :src="shotSrc(viewerUrl)"
           :alt="`${appDetail?.name || ''} 截图`"
           referrerpolicy="no-referrer"
+          @error="handleShotError(viewerUrl)"
         />
 
         <button
@@ -281,6 +282,11 @@ import { ElMessage } from 'element-plus';
 import { useLayoutStore } from '../stores/layout';
 import { goBackOrHome } from '../utils/route-scroll';
 import { buildAppShareMeta, clearPageShareMeta, setPageShareMeta, shareCurrentPage } from '../utils/page-share';
+import {
+  isDirectScreenshotUrl,
+  resolveScreenshotSrc,
+  useScreenshotProxyFallback,
+} from '../utils/screenshot-source';
 
 const route = useRoute();
 const router = useRouter();
@@ -311,17 +317,17 @@ const isCountryListLong = ref(false);
 type Screenshot = { url: string; resolution?: string; rotated?: number };
 
 const screenshotList = ref<Screenshot[]>([]);
+const proxiedScreenshots = ref(new Set<string>());
 const viewerOpen = ref(false);
 const viewerIndex = ref(0);
 const viewerUrl = computed(() => screenshotList.value[viewerIndex.value]?.url ?? '');
 
-/**
- * 统一走本站同源代理（server/index.cjs 的 /api/screenshot）。
- * 直连华为 CDN 时，访客在海外、公司网络或装了广告拦截插件都可能拿不到图，
- * 而且我们无从感知；走代理后请求方固定是本站服务器，行为可预测、也能缓存。
- * 服务端可用 SCREENSHOT_PROXY=off 关闭代理，届时图片全部失败 → 区块自动隐藏。
- */
-const shotSrc = (url: string) => (url ? `/api/screenshot?url=${encodeURIComponent(url)}` : '');
+const shotSrc = (url: string) => resolveScreenshotSrc(url, proxiedScreenshots.value);
+
+const handleShotError = (url: string) => {
+  if (useScreenshotProxyFallback(url, proxiedScreenshots.value)) return;
+  dropShot(url);
+};
 
 const collectScreenshots = (info: any): Screenshot[] => {
   const raw = Array.isArray(info?.new_screen_shots) ? info.new_screen_shots : [];
@@ -332,7 +338,7 @@ const collectScreenshots = (info: any): Screenshot[] => {
     const url = typeof item === 'string' ? item : item?.url;
     if (typeof url !== 'string') continue;
     // 只接受已知来源的 HTTPS 截图地址，避免上游字段被换成任意 URL
-    if (!/^https:\/\/[a-z0-9.-]*dbankcdn\.com\/application\/screenshut/i.test(url)) continue;
+    if (!isDirectScreenshotUrl(url)) continue;
     if (seen.has(url)) continue;
     seen.add(url);
     list.push({
@@ -641,6 +647,7 @@ const fetchData = async () => {
     
     appDetail.value = info;
     screenshotList.value = collectScreenshots(info);
+    proxiedScreenshots.value.clear();
     viewerIndex.value = 0;
 
     const title = info.name || '应用详情';
@@ -701,6 +708,7 @@ watch(
     metricsData.value = [];
     rateHistoryData.value = [];
     screenshotList.value = [];
+    proxiedScreenshots.value.clear();
     viewerIndex.value = 0;
     window.scrollTo({ top: 0 });
     fetchData();

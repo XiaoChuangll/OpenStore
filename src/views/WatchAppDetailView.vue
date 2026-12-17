@@ -98,7 +98,7 @@
               loading="lazy"
               decoding="async"
               referrerpolicy="no-referrer"
-              @error="dropShot(url)"
+              @error="handleShotError(url)"
             />
           </button>
         </div>
@@ -241,6 +241,7 @@
           :src="shotSrc(viewerUrl)"
           :alt="`${appDetail?.name || ''} 截图`"
           referrerpolicy="no-referrer"
+          @error="handleShotError(viewerUrl)"
         />
 
         <button
@@ -293,6 +294,10 @@ import {
 import { useLayoutStore } from '../stores/layout';
 import { goBackOrHome } from '../utils/route-scroll';
 import {
+  resolveScreenshotSrc,
+  useScreenshotProxyFallback,
+} from '../utils/screenshot-source';
+import {
   buildAppShareMeta,
   clearPageShareMeta,
   setPageShareMeta,
@@ -316,6 +321,7 @@ const layoutStore = useLayoutStore();
 const loading = ref(true);
 const appDetail = ref<WatchAppDetail | null>(null);
 const screenshots = ref<string[]>([]);
+const proxiedScreenshots = ref(new Set<string>());
 const viewerOpen = ref(false);
 const viewerIndex = ref(0);
 
@@ -430,7 +436,12 @@ const deviceText = computed(() => {
   return labels.length ? labels.join(' / ') : '手表';
 });
 
-const shotSrc = (url: string) => (url ? `/api/screenshot?url=${encodeURIComponent(url)}` : '');
+const shotSrc = (url: string) => resolveScreenshotSrc(url, proxiedScreenshots.value);
+
+const handleShotError = (url: string) => {
+  if (useScreenshotProxyFallback(url, proxiedScreenshots.value)) return;
+  dropShot(url);
+};
 
 const dropShot = (url: string) => {
   const next = screenshots.value.filter((item) => item !== url);
@@ -487,6 +498,7 @@ const fetchDetail = async () => {
   loading.value = true;
   appDetail.value = null;
   screenshots.value = [];
+  proxiedScreenshots.value.clear();
   viewerIndex.value = 0;
   viewerOpen.value = false;
 
