@@ -358,7 +358,8 @@ import {
   exportVisitors,
   batchDeleteVisitors,
   getVisitorIpHistory,
-  type Visitor
+  type Visitor,
+  type VisitorTrendRow
 } from '../../services/admin';
 import { Download, Delete, Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -449,6 +450,12 @@ const emptySummary = () => ({
   dataDays: 0,
   visits: 0,
   uniqueIps: 0,
+  sessions: 0,
+  pageviews: 0,
+  bounces: 0,
+  durationMs: 0,
+  bounceRate: null as number | null,
+  avgDurationMs: null as number | null,
   visitsPerDay: 0,
   uniqueIpsPerDay: 0,
   start: '',
@@ -651,12 +658,100 @@ const compareMetrics = computed(() => {
       changeClass: deltaValue === null ? 'is-muted' : deltaValue >= 0 ? 'is-up' : 'is-down'
     };
   };
+  const buildDerivedMetric = (
+    key: string,
+    label: string,
+    value: number | null,
+    baseline: number | null,
+    format: (value: number) => string,
+    options: { avgText?: string; invertTrend?: boolean } = {}
+  ) => {
+    const deltaValue =
+      value === null || baseline === null
+        ? null
+        : baseline === 0
+          ? value === 0
+            ? 0
+            : null
+          : ((value - baseline) / baseline) * 100;
+    const positive = deltaValue !== null && deltaValue > 0;
+    const changeClass =
+      deltaValue === null || deltaValue === 0
+        ? 'is-muted'
+        : options.invertTrend
+          ? positive
+            ? 'is-down'
+            : 'is-up'
+          : positive
+            ? 'is-up'
+            : 'is-down';
+    return {
+      key,
+      label,
+      valueText: value === null ? '—' : format(value),
+      avgText: options.avgText || '',
+      deltaText:
+        deltaValue === null ? '—' : `${deltaValue >= 0 ? '+' : ''}${Math.round(deltaValue)}%`,
+      deltaHint: deltaValue === null ? '' : '较对比区间',
+      changeClass: changeClass || 'is-muted'
+    };
+  };
+  const formatDuration = (ms: number) => {
+    const total = Math.max(0, Math.round(ms / 1000));
+    if (total < 60) return `${total} 秒`;
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    if (minutes < 60) return seconds ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分钟`;
+    const hours = Math.floor(minutes / 60);
+    const restMinutes = minutes % 60;
+    return restMinutes ? `${hours} 小时 ${restMinutes} 分` : `${hours} 小时`;
+  };
+  const countMetrics = (stats: typeof left) => {
+    const hasSessions = stats.sessions > 0;
+    const visits = hasSessions ? stats.sessions : stats.visits;
+    const pageviews = hasSessions ? stats.pageviews : stats.visits;
+    const days = stats.days || 1;
+    return {
+      visits,
+      pageviews,
+      visitsPerDay: visits / days,
+      pageviewsPerDay: pageviews / days
+    };
+  };
+  const leftCounts = countMetrics(left);
+  const rightCounts = countMetrics(right);
   return [
     buildMetric('visitors', '访客', left.uniqueIps, left.uniqueIpsPerDay, right.uniqueIpsPerDay),
-    buildMetric('visits', '访问次数', left.visits, left.visitsPerDay, right.visitsPerDay),
-    buildMetric('pageviews', '浏览量', left.visits, left.visitsPerDay, right.visitsPerDay),
-    buildMetric('bounce', '跳出率', null, null, null),
-    buildMetric('duration', '平均访问时长', null, null, null)
+    buildMetric(
+      'visits',
+      '访问次数',
+      leftCounts.visits,
+      leftCounts.visitsPerDay,
+      rightCounts.visitsPerDay
+    ),
+    buildMetric(
+      'pageviews',
+      '浏览量',
+      leftCounts.pageviews,
+      leftCounts.pageviewsPerDay,
+      rightCounts.pageviewsPerDay
+    ),
+    buildDerivedMetric(
+      'bounce',
+      '跳出率',
+      left.bounceRate,
+      right.bounceRate,
+      (value) => `${value.toFixed(1)}%`,
+      { invertTrend: true }
+    ),
+    buildDerivedMetric(
+      'duration',
+      '平均访问时长',
+      left.avgDurationMs,
+      right.avgDurationMs,
+      formatDuration,
+      { avgText: left.sessions ? `基于 ${left.sessions.toLocaleString('zh-CN')} 次访问` : '' }
+    )
   ];
 });
 
@@ -935,14 +1030,18 @@ const updateChart = async (rangeKey: string) => {
   }
 };
 
-const sumTrend = (trend: Array<{ count: number; unique_ip: number }>) => {
+const sumTrend = (trend: VisitorTrendRow[]) => {
   return trend.reduce(
     (acc, item) => {
       acc.visits += item.count || 0;
       acc.uniqueIps += item.unique_ip || 0;
+      acc.sessions += item.sessions || 0;
+      acc.pageviews += item.pageviews || 0;
+      acc.bounces += item.bounces || 0;
+      acc.durationMs += item.duration_ms || 0;
       return acc;
     },
-    { visits: 0, uniqueIps: 0 }
+    { visits: 0, uniqueIps: 0, sessions: 0, pageviews: 0, bounces: 0, durationMs: 0 }
   );
 };
 
@@ -971,12 +1070,14 @@ const buildDaySlots = (days: number, offsetDays = 0) => {
  * 趋势接口只返回有访问的日期，窗口内无数据的日期应计为 0。
  */
 const summarizeTrend = (
-  trend: Array<{ date: string; count: number; unique_ip: number }>,
+  trend: VisitorTrendRow[],
   requestedDays: number,
   offsetDays: number = 0
 ) => {
   const totals = sumTrend(trend);
   const days = requestedDays || trend.length || 1;
+  const bounceRate = totals.sessions > 0 ? (totals.bounces / totals.sessions) * 100 : null;
+  const avgDurationMs = totals.sessions > 0 ? totals.durationMs / totals.sessions : null;
   // offsetDays：窗口整体往回推了几天的区间，结束日也跟着往回
   const end = new Date(Date.now() - offsetDays * 86400000);
   const start = new Date(end.getTime() - (days - 1) * 86400000);
@@ -985,6 +1086,12 @@ const summarizeTrend = (
     dataDays: trend.length,
     visits: totals.visits,
     uniqueIps: totals.uniqueIps,
+    sessions: totals.sessions,
+    pageviews: totals.pageviews,
+    bounces: totals.bounces,
+    durationMs: totals.durationMs,
+    bounceRate,
+    avgDurationMs,
     visitsPerDay: totals.visits / days,
     uniqueIpsPerDay: totals.uniqueIps / days,
     start: formatDay(start),

@@ -6,6 +6,11 @@ const db = require('../database.cjs');
 const { requireAuth } = require('../middleware/auth.cjs');
 const { cachedVisitorsAll, cachedVisitorsGet } = require('../lib/visitors-stats.cjs');
 const { buildDayTrendQuery } = require('../lib/visitor-trend.cjs');
+const {
+  buildSessionDayTrendQuery,
+  buildSessionHourTrendQuery,
+  mergeTrendMetrics,
+} = require('../lib/visitor-sessions.cjs');
 const { UPSTREAM_USER_AGENT } = require('../lib/config.cjs');
 
 const router = express.Router();
@@ -170,7 +175,7 @@ router.get('/api/visitors/trend', requireAuth, (req, res) => {
   // （时间戳按 UTC 存，这里换算成北京时间再分桶，标签对管理员更直观）
   if (granularity === 'hour') {
     const todayOnly = String(req.query.scope || '') === 'today';
-    const hours = Math.min(168, Math.max(1, Number(req.query.hours) || 24));
+    const hours = Math.min(168, Math.max(1, Math.floor(Number(req.query.hours) || 24)));
     // 用递归 CTE 先铺满整条时间轴（今天 = 00:00~23:00 共 24 格；滚动窗口 = 最近 N 格），
     // 再左连接实际数据、缺失的桶补 0 —— 否则没数据的时段直接不画点，图表只有一两个点
     /*
@@ -213,6 +218,7 @@ router.get('/api/visitors/trend', requireAuth, (req, res) => {
       ORDER BY b.h ASC
     `;
     const params = todayOnly ? [] : [hours, hours];
+    const sessionQuery = buildSessionHourTrendQuery({ hours, todayOnly });
     // 趋势会被页面反复请求（进页面、切页签、换区间），缓存 1 分钟足够新鲜
     cachedVisitorsAll(
       `trend:hour:${hours}:${todayOnly ? 'today' : 'rolling'}`,
@@ -220,7 +226,15 @@ router.get('/api/visitors/trend', requireAuth, (req, res) => {
       params,
       (err, rows) => {
         if (err) return res.status(500).json({ error: err.message });
-        res.json(rows);
+        cachedVisitorsAll(
+          `trend:hour:sessions:${hours}:${todayOnly ? 'today' : 'rolling'}`,
+          sessionQuery.sql,
+          sessionQuery.params,
+          (sessionErr, sessionRows) => {
+            if (sessionErr) return res.status(500).json({ error: sessionErr.message });
+            res.json(mergeTrendMetrics(rows, sessionRows));
+          }
+        );
       }
     );
     return;
@@ -241,7 +255,16 @@ router.get('/api/visitors/trend', requireAuth, (req, res) => {
 
   cachedVisitorsAll(`trend:day:${days}:${offset}`, sql, params, (err, rows) => {
     if (err) return res.status(500).json({ error: err.message });
-    res.json(rows);
+    const sessionQuery = buildSessionDayTrendQuery({ days, offset });
+    cachedVisitorsAll(
+      `trend:day:sessions:${days}:${offset}`,
+      sessionQuery.sql,
+      sessionQuery.params,
+      (sessionErr, sessionRows) => {
+        if (sessionErr) return res.status(500).json({ error: sessionErr.message });
+        res.json(mergeTrendMetrics(rows, sessionRows));
+      }
+    );
   });
 });
 

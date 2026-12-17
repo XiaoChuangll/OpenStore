@@ -76,7 +76,6 @@
             filterable
             clearable
             placeholder="全部分类"
-            class="category-select"
             @change="fetchData"
           >
             <el-option label="全部分类" value="" />
@@ -302,10 +301,6 @@ onUnmounted(() => layoutStore.reset());
   color: var(--el-text-color-secondary);
 }
 
-.category-select {
-  width: 220px;
-}
-
 @media (max-width: 768px) {
   .rank-view {
     padding: 14px;
@@ -319,8 +314,5 @@ onUnmounted(() => layoutStore.reset());
     align-items: flex-start;
   }
 
-  .category-select {
-    width: 200px;
-  }
 }
 </style>

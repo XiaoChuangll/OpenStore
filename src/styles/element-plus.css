@@ -636,30 +636,52 @@ html .el-radio-button__original-radio:checked + .el-radio-button__inner {
 }
 
 /* 榜单筛选控件 */
-.rank-hero .filter-group,
-.rising-hero .filter-group {
+.rank-hero .filter-group {
   min-width: 0;
 }
 
-.rank-hero .filter-group .el-radio-group,
-.rising-hero .filter-group .el-radio-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.rank-hero .filter-group > .el-select,
+.rank-hero .filter-group > .el-radio-group,
+.rank-hero .filter-group > .el-input {
+  width: 100% !important;
+  min-width: 0;
 }
 
-.rank-hero .filter-group .el-radio-button,
-.rising-hero .filter-group .el-radio-button {
+.rank-hero .filter-group > .el-input .el-input__wrapper {
+  height: 28px;
+  min-height: 28px;
+  box-sizing: border-box;
+}
+
+.rank-hero .filter-group .el-radio-group {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rank-hero .filter-group .el-radio-group::-webkit-scrollbar {
+  display: none;
+}
+
+.rank-hero .filter-group .el-radio-button {
+  flex: 0 0 auto;
   margin: 0;
 }
 
-.rank-hero .filter-group .el-radio-button__inner,
-.rising-hero .filter-group .el-radio-button__inner {
+.rank-hero .filter-group .el-radio-button__inner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
+  height: 28px;
   padding: 0 11px;
+  box-sizing: border-box;
   border: 1px solid var(--el-border-color) !important;
   border-radius: 9px !important;
   background: var(--el-fill-color-lighter);
@@ -673,23 +695,22 @@ html .el-radio-button__original-radio:checked + .el-radio-button__inner {
     background-color 0.16s ease;
 }
 
-.rank-hero .filter-group .el-radio-button__inner:hover,
-.rising-hero .filter-group .el-radio-button__inner:hover {
+.rank-hero .filter-group .el-radio-button__inner:hover {
   border-color: color-mix(in srgb, var(--el-color-primary) 42%, var(--el-border-color)) !important;
   color: var(--el-color-primary);
 }
 
-.rank-hero .filter-group .el-radio-button__original-radio:checked + .el-radio-button__inner,
-.rising-hero .filter-group .el-radio-button__original-radio:checked + .el-radio-button__inner {
+.rank-hero .filter-group .el-radio-button__original-radio:checked + .el-radio-button__inner {
   border-color: var(--el-color-primary) !important;
   background: var(--el-color-primary);
   color: var(--el-color-white, #fff);
 }
 
-.rank-hero .filter-group .el-select__wrapper,
-.rising-hero .filter-group .el-select__wrapper {
+.rank-hero .filter-group .el-select__wrapper {
+  height: 28px;
   min-height: 28px;
   padding: 0 10px;
+  box-sizing: border-box;
   border-radius: 9px;
   background: var(--el-fill-color-lighter);
   box-shadow: 0 0 0 1px var(--el-border-color) inset;
@@ -697,18 +718,15 @@ html .el-radio-button__original-radio:checked + .el-radio-button__inner {
   transition: box-shadow 0.16s ease;
 }
 
-.rank-hero .filter-group .el-select__wrapper:hover,
-.rising-hero .filter-group .el-select__wrapper:hover {
+.rank-hero .filter-group .el-select__wrapper:hover {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 42%, var(--el-border-color)) inset;
 }
 
-.rank-hero .filter-group .el-select__wrapper.is-focused,
-.rising-hero .filter-group .el-select__wrapper.is-focused {
+.rank-hero .filter-group .el-select__wrapper.is-focused {
   box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 
-.rank-hero .filter-group .el-select__selected-item,
-.rising-hero .filter-group .el-select__selected-item {
+.rank-hero .filter-group .el-select__selected-item {
   font-size: 12px;
   line-height: 1;
 }

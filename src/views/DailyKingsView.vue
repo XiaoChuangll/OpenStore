@@ -25,7 +25,7 @@
           </div>
         </template>
 
-        <div class="filter-group">
+        <div class="filter-group is-wide">
           <span class="filter-label">时间范围</span>
           <el-radio-group v-model="rangeDays" size="small">
             <el-radio-button :label="30">30 天</el-radio-button>
@@ -43,7 +43,6 @@
             filterable
             clearable
             placeholder="全部应用"
-            class="app-filter"
           >
             <el-option label="全部应用" value="" />
             <el-option
@@ -289,10 +288,6 @@ onUnmounted(() => layoutStore.reset());
 
 .content > :deep(.chart-card) {
   margin-bottom: 0;
-}
-
-.app-filter {
-  width: 210px;
 }
 
 .card-header {
@@ -612,10 +607,6 @@ onUnmounted(() => layoutStore.reset());
 
   .content {
     gap: 14px;
-  }
-
-  .app-filter {
-    width: 190px;
   }
 
   .daily-timeline {

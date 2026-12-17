@@ -1,17 +1,13 @@
 <template>
   <div class="new-star-rank-view">
     <div class="content">
-      <section class="rising-hero">
-        <div class="hero-copy">
-          <span class="hero-eyebrow">
-            <el-icon :size="14"><Opportunity /></el-icon>
-            新星观察
-          </span>
-          <h1>发现正在起跑的应用赛道</h1>
-          <p>从早期应用的下载增速找潜力方向，再看哪些细分赛道整体在上涨。</p>
-        </div>
-
-        <div class="hero-highlights">
+      <RankHero
+        :icon="Opportunity"
+        eyebrow="新星观察"
+        title="发现正在起跑的应用赛道"
+        description="从早期应用的下载增速找潜力方向，再看哪些细分赛道整体在上涨。"
+      >
+        <template #highlights>
           <div class="highlight">
             <span>领先新星赛道</span>
             <strong :title="topNewName">{{ topNewName }}</strong>
@@ -24,63 +20,61 @@
             <span>本轮上榜赛道</span>
             <strong>{{ newTotal || '—' }} <small>个</small></strong>
           </div>
+        </template>
+
+        <div class="filter-group">
+          <span class="filter-label">统计窗口</span>
+          <el-radio-group v-model="days" size="small" @change="fetchAll">
+            <el-radio-button :label="7">7 天</el-radio-button>
+            <el-radio-button :label="14">14 天</el-radio-button>
+            <el-radio-button :label="30">30 天</el-radio-button>
+          </el-radio-group>
         </div>
 
-        <div class="hero-filters">
-          <div class="filter-group">
-            <span class="filter-label">统计窗口</span>
-            <el-radio-group v-model="days" size="small" @change="fetchAll">
-              <el-radio-button :label="7">7 天</el-radio-button>
-              <el-radio-button :label="14">14 天</el-radio-button>
-              <el-radio-button :label="30">30 天</el-radio-button>
-            </el-radio-group>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">最少应用</span>
-            <el-select
-              v-model="minApps"
-              size="small"
-              :style="{ width: selectWidthOf(MIN_APPS_LABELS) }"
-              @change="fetchAll"
-            >
-              <el-option v-for="count in MIN_APPS_OPTIONS" :key="count" :label="`${count} 个`" :value="count" />
-            </el-select>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">展示数量</span>
-            <el-select
-              v-model="limit"
-              size="small"
-              :style="{ width: selectWidthOf(LIMIT_LABELS) }"
-              @change="fetchAll"
-            >
-              <el-option v-for="count in LIMIT_OPTIONS" :key="count" :label="`Top ${count}`" :value="count" />
-            </el-select>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">统计粒度</span>
-            <el-radio-group v-model="level" size="small" @change="fetchNewStars">
-              <el-radio-button label="segment">细分赛道</el-radio-button>
-              <el-radio-button label="category">大分类</el-radio-button>
-            </el-radio-group>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-label">下载量区间</span>
-            <el-select
-              v-model="rangeValue"
-              size="small"
-              :style="{ width: selectWidthOf(RANGE_LABELS) }"
-              @change="fetchNewStars"
-            >
-              <el-option v-for="item in DOWNLOAD_RANGES" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </div>
+        <div class="filter-group">
+          <span class="filter-label">最少应用</span>
+          <el-select
+            v-model="minApps"
+            size="small"
+            :style="{ width: selectWidthOf(MIN_APPS_LABELS) }"
+            @change="fetchAll"
+          >
+            <el-option v-for="count in MIN_APPS_OPTIONS" :key="count" :label="`${count} 个`" :value="count" />
+          </el-select>
         </div>
-      </section>
+
+        <div class="filter-group">
+          <span class="filter-label">展示数量</span>
+          <el-select
+            v-model="limit"
+            size="small"
+            :style="{ width: selectWidthOf(LIMIT_LABELS) }"
+            @change="fetchAll"
+          >
+            <el-option v-for="count in LIMIT_OPTIONS" :key="count" :label="`Top ${count}`" :value="count" />
+          </el-select>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">统计粒度</span>
+          <el-radio-group v-model="level" size="small" @change="fetchNewStars">
+            <el-radio-button label="segment">细分赛道</el-radio-button>
+            <el-radio-button label="category">大分类</el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">下载量区间</span>
+          <el-select
+            v-model="rangeValue"
+            size="small"
+            :style="{ width: selectWidthOf(RANGE_LABELS) }"
+            @change="fetchNewStars"
+          >
+            <el-option v-for="item in DOWNLOAD_RANGES" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </div>
+      </RankHero>
 
       <el-card class="chart-card" shadow="hover">
         <template #header>
@@ -131,6 +125,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Connection, Opportunity } from '@element-plus/icons-vue';
 import MaintenanceTag from '../components/MaintenanceTag.vue';
+import RankHero from '../components/RankHero.vue';
 import RankBarList, { type RankBarRow } from '../components/RankBarList.vue';
 import { useLayoutStore } from '../stores/layout';
 import { goBackOrHome } from '../utils/route-scroll';
@@ -325,122 +320,6 @@ onUnmounted(() => layoutStore.reset());
   margin-bottom: 0;
 }
 
-.rising-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 20px;
-  padding: 22px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 18px;
-  background:
-    radial-gradient(
-      circle at 0% 0%,
-      color-mix(in srgb, var(--el-color-success) 13%, transparent),
-      transparent 42%
-    ),
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--el-color-primary) 11%, transparent),
-      transparent 46%
-    ),
-    var(--el-bg-color);
-  box-shadow: var(--el-box-shadow-light);
-}
-
-.hero-copy {
-  min-width: 0;
-}
-
-.hero-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--el-color-success);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.hero-copy h1 {
-  margin: 8px 0 6px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--el-text-color-primary);
-}
-
-.hero-copy p {
-  margin: 0;
-  max-width: 560px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--el-text-color-secondary);
-}
-
-.hero-highlights {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  align-self: stretch;
-}
-
-.highlight {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--el-fill-color-lighter) 88%, transparent);
-}
-
-.highlight span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10.5px;
-  color: var(--el-text-color-secondary);
-}
-
-.highlight strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--el-text-color-primary);
-}
-
-.highlight strong small {
-  font-size: 10.5px;
-  font-weight: 500;
-  color: var(--el-text-color-secondary);
-}
-
-.hero-filters {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--el-border-color-light);
-}
-
-.filter-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.filter-label {
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
 .card-header {
   display: flex;
   align-items: center;
@@ -476,12 +355,6 @@ onUnmounted(() => layoutStore.reset());
   gap: 8px;
 }
 
-@media (max-width: 900px) {
-  .rising-hero {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 768px) {
   .new-star-rank-view {
     padding: 14px;
@@ -489,33 +362,6 @@ onUnmounted(() => layoutStore.reset());
 
   .content {
     gap: 14px;
-  }
-
-  .rising-hero {
-    gap: 14px;
-    padding: 16px;
-    border-radius: 16px;
-  }
-
-  .hero-copy h1 {
-    font-size: 19px;
-  }
-
-  .hero-highlights {
-    gap: 6px;
-  }
-
-  .highlight {
-    padding: 9px;
-  }
-
-  .highlight strong {
-    font-size: 12.5px;
-  }
-
-  .hero-filters {
-    align-items: flex-start;
-    gap: 10px 14px;
   }
 
   .card-header {

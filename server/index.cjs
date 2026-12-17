@@ -35,6 +35,11 @@ const reportFatal = (label, err) => {
 process.on('unhandledRejection', (reason) => reportFatal('unhandledRejection', reason));
 process.on('uncaughtException', (err) => reportFatal('uncaughtException', err));
 const { isViaTrustedFrontProxy, getClientIp } = require('./lib/client-ip.cjs');
+const {
+  normalizeSessionId,
+  recordSessionVisit,
+  finishVisitorSession,
+} = require('./lib/visitor-sessions.cjs');
 const { collectPerfCheckRoutes: collectPerfCheckRoutesIn } = require('./lib/perf-check.cjs');
 const {
   SITE_ORIGIN,
@@ -622,7 +627,39 @@ app.use((req, res, next) => {
 });
 
 app.get('/api/public/track', (req, res) => {
-  res.json({ ok: true });
+  const sessionId = normalizeSessionId(req.query.sid);
+  if (!sessionId) return res.json({ ok: true });
+
+  recordSessionVisit(
+    db,
+    {
+      sessionId,
+      ip: getClientIp(req),
+      durationMs: req.query.elapsed_ms,
+    },
+    (err) => {
+      if (err) console.error('Error tracking visit session:', err);
+      res.json({ ok: true });
+    }
+  );
+});
+
+app.post('/api/public/track-end', (req, res) => {
+  const sessionId = normalizeSessionId(req.body?.session_id);
+  if (!sessionId) return res.status(400).json({ error: 'Invalid session_id' });
+
+  finishVisitorSession(
+    db,
+    {
+      sessionId,
+      ip: getClientIp(req),
+      durationMs: req.body?.duration_ms,
+    },
+    (err) => {
+      if (err) console.error('Error ending visit session:', err);
+      res.json({ ok: true });
+    }
+  );
 });
 
 // 系统监控用的健康检查

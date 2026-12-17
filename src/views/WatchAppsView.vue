@@ -1,54 +1,66 @@
 <template>
   <div class="watch-apps-view">
     <div class="content">
-      <RankHero
-        :icon="Watch"
-        eyebrow="穿戴设备"
-        title="手表应用专区"
-        description="集中浏览鸿蒙手表应用，查看手表专属截图、版本更新与权限声明。"
-      >
-        <template #highlights>
-          <div class="highlight">
-            <span>支持手表</span>
-            <strong>{{ loading && !total ? '加载中…' : `${total} 款应用` }}</strong>
+      <section class="watch-hero">
+        <div class="watch-hero-top">
+          <div class="watch-hero-copy">
+            <span class="watch-eyebrow">
+              <el-icon :size="14"><Watch /></el-icon>
+              穿戴设备
+            </span>
+            <h1>手表应用专区</h1>
+            <p>集中浏览鸿蒙手表应用，查看手表专属截图、版本更新与权限声明。</p>
           </div>
-          <div class="highlight">
-            <span>当前页手表专属</span>
-            <strong>{{ loading && !apps.length ? '加载中…' : `${exclusiveOnPage} 款` }}</strong>
-          </div>
-          <div class="highlight">
-            <span>当前第一</span>
-            <strong :title="leadingApp?.name">
-              {{ loading && !apps.length ? '加载中…' : leadingApp?.name || '—' }}
-            </strong>
-          </div>
-        </template>
 
-        <div class="filter-group">
-          <span class="filter-label">排序</span>
-          <el-radio-group v-model="sortKey" size="small">
-            <el-radio-button
-              v-for="item in SORT_OPTIONS"
-              :key="item.value"
-              :label="item.value"
-            >
-              {{ item.label }}
-            </el-radio-button>
-          </el-radio-group>
+          <div class="watch-highlights">
+            <div class="watch-highlight">
+              <span>支持手表</span>
+              <strong>{{ loading && !total ? '加载中…' : `${total} 款应用` }}</strong>
+            </div>
+            <div class="watch-highlight">
+              <span>当前页手表专属</span>
+              <strong>{{ loading && !apps.length ? '加载中…' : `${exclusiveOnPage} 款` }}</strong>
+            </div>
+            <div class="watch-highlight">
+              <span>当前第一</span>
+              <strong :title="leadingApp?.name">
+                {{ loading && !apps.length ? '加载中…' : leadingApp?.name || '—' }}
+              </strong>
+            </div>
+          </div>
         </div>
 
-        <div class="filter-group watch-search-group">
-          <span class="filter-label">搜索</span>
-          <el-input
-            v-model="keyword"
-            class="watch-search"
-            placeholder="应用名 / 开发者 / 包名"
-            clearable
-            :prefix-icon="Search"
-            @keyup.enter="handleSearchNow"
-          />
+        <div class="watch-toolbar">
+          <div class="watch-sort">
+            <span class="toolbar-label">排序</span>
+            <div class="sort-options" role="group" aria-label="排序方式">
+              <button
+                v-for="item in SORT_OPTIONS"
+                :key="item.value"
+                type="button"
+                class="sort-chip"
+                :class="{ 'is-active': sortKey === item.value }"
+                :aria-pressed="sortKey === item.value"
+                @click="sortKey = item.value"
+              >
+                {{ item.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="watch-search-wrap">
+            <span class="toolbar-label">搜索</span>
+            <el-input
+              v-model="keyword"
+              class="watch-search"
+              placeholder="应用名 / 开发者 / 包名"
+              clearable
+              :prefix-icon="Search"
+              @keyup.enter="handleSearchNow"
+            />
+          </div>
         </div>
-      </RankHero>
+      </section>
 
       <el-card class="watch-panel" shadow="never">
         <template #header>
@@ -153,7 +165,6 @@
 import { computed, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ArrowRight, Download, Search, Watch } from '@element-plus/icons-vue';
-import RankHero from '../components/RankHero.vue';
 import MaintenanceTag from '../components/MaintenanceTag.vue';
 import { getWatchApps, type WatchAppItem, type WatchAppSort } from '../services/next-api';
 import { useLayoutStore } from '../stores/layout';
@@ -163,8 +174,8 @@ defineOptions({ name: 'WatchAppsView' });
 const PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 350;
 const SORT_OPTIONS: Array<{ label: string; value: WatchAppSort }> = [
-  { label: '下载量', value: 'download_count' },
-  { label: '最近更新', value: 'release_date' },
+  { label: '下载', value: 'download_count' },
+  { label: '最近', value: 'release_date' },
   { label: '评分', value: 'average_rating' },
   { label: '上新', value: 'listed_at' },
 ];
@@ -304,6 +315,186 @@ onUnmounted(() => {
   gap: 20px;
 }
 
+.watch-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 22px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 18px;
+  background:
+    radial-gradient(
+      circle at 0% 0%,
+      color-mix(in srgb, var(--el-color-success) 13%, transparent),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in srgb, var(--el-color-primary) 11%, transparent),
+      transparent 46%
+    ),
+    var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.watch-hero-top {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.05fr);
+  align-items: stretch;
+  gap: 20px;
+  min-width: 0;
+}
+
+.watch-hero-copy {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.watch-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--el-color-success);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.watch-hero-copy h1 {
+  margin: 6px 0 4px;
+  color: var(--el-text-color-primary);
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.watch-hero-copy p {
+  margin: 0;
+  max-width: 560px;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.watch-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.watch-highlight {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--el-fill-color-lighter) 88%, transparent);
+}
+
+.watch-highlight span,
+.watch-highlight strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.watch-highlight span {
+  color: var(--el-text-color-secondary);
+  font-size: 10.5px;
+}
+
+.watch-highlight strong {
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.watch-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px dashed var(--el-border-color-light);
+}
+
+.watch-sort,
+.watch-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.toolbar-label {
+  flex: 0 0 auto;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sort-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 1px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sort-options::-webkit-scrollbar {
+  display: none;
+}
+
+.sort-chip {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 9px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.sort-chip.is-active {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary);
+  color: var(--el-color-white, #fff);
+}
+
+.sort-chip:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 2px;
+}
+
+.watch-search-wrap {
+  justify-content: flex-end;
+}
+
 .watch-panel {
   margin-bottom: 0;
 }
@@ -341,18 +532,18 @@ onUnmounted(() => {
   color: var(--el-text-color-secondary);
 }
 
-.watch-search-group {
-  flex: 1 1 240px;
-}
-
 .watch-search {
-  width: 220px;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
   max-width: 100%;
 }
 
 .watch-search :deep(.el-input__wrapper) {
+  height: 28px;
   min-height: 28px;
   padding: 0 10px;
+  box-sizing: border-box;
   border-radius: 9px;
   background: var(--el-fill-color-lighter);
   box-shadow: 0 0 0 1px var(--el-border-color) inset;
@@ -593,17 +784,6 @@ onUnmounted(() => {
     padding: 12px;
   }
 
-  .watch-search-group {
-    width: 100%;
-    flex-basis: 100%;
-  }
-
-  .watch-search {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-
   .watch-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
@@ -629,7 +809,53 @@ onUnmounted(() => {
   }
 }
 
+@media (max-width: 640px) {
+  .watch-hero {
+    gap: 14px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .watch-hero-top {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .watch-hero-copy h1 {
+    font-size: 19px;
+  }
+
+  .watch-highlights {
+    gap: 6px;
+  }
+
+  .watch-highlight {
+    gap: 4px;
+    padding: 9px;
+  }
+
+  .watch-highlight strong {
+    font-size: 12.5px;
+  }
+
+  .watch-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding-top: 14px;
+  }
+
+  .watch-sort,
+  .watch-search-wrap {
+    width: 100%;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .sort-chip:not(.is-active):hover {
+    border-color: color-mix(in srgb, var(--el-color-primary) 42%, var(--el-border-color));
+    color: var(--el-color-primary);
+  }
+
   .watch-card:hover {
     border-color: var(--el-border-color);
     background: var(--el-fill-color-extra-light);

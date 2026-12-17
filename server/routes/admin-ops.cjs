@@ -117,6 +117,9 @@ module.exports = ({ collectPerfCheckRoutes }) => {
          FROM visitors
          WHERE timestamp >= datetime('now', '-90 days')
            AND path NOT LIKE '/admin%'
+           AND path NOT LIKE '/api%'
+           AND path NOT LIKE '/uploads%'
+           AND path NOT LIKE '/ws%'
          GROUP BY path
          ORDER BY last DESC
          LIMIT 200`,
@@ -128,6 +131,7 @@ module.exports = ({ collectPerfCheckRoutes }) => {
     const pageMap = new Map();
     pageRows.forEach((row) => {
       const key = normalizeVisitorPath(row.path);
+      if (!key) return;
       const age = Number.isFinite(row.age) ? Math.max(0, Math.round(row.age)) : null;
       const previous = pageMap.get(key);
       if (!previous) {

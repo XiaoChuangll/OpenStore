@@ -19,33 +19,47 @@ const FRESHNESS_SOURCES = [
 const PAGE_LABELS = {
   '/': '首页',
   '/exploration': '探索（市场数据）',
-  '/apps': '应用列表',
+  '/apps': '应用',
   '/app-cards': '应用卡片',
-  '/topics': '专题列表',
+  '/topics': '专题',
   '/updates': '更新',
   '/articles': '文章',
   '/about': '关于',
   '/submit': '投稿',
   '/music': '音乐',
+  '/player': '播放器',
   '/dashboard': '应用详情',
   '/system-status': '系统状态',
   '/invite-test': '邀测',
-  '/rank/total': '总下载榜',
-  '/rank/growth': '下载增长榜',
-  '/rank/history': '历史榜单',
-  '/rank/non-huawei': '非华为榜单',
+  '/watch-apps': '手表应用',
+  '/rank/total': '总榜',
+  '/rank/growth': '飙升榜',
+  '/rank/rising': '新星榜',
+  '/rank/history': '下载量',
+  '/rank/daily-kings': '每日下载王',
+  '/rank/non-huawei': '第三方',
   '/rank/category': '分类榜',
+  '/rank/developers': '开发者榜',
   '/rank/rating': '评分榜',
-  '/rank/reputation': '口碑榜'
+  '/rank/reputation': '口碑榜',
+  '/search': '搜索',
+  '/qmart': 'Qmart',
+  '/tools': '工具',
+  '/other': '其他页面'
 };
 
 const normalizeVisitorPath = (rawPath) => {
   const path = String(rawPath || '/').split('?')[0].split('#')[0] || '/';
   if (path === '/') return '/';
   const segments = path.split('/').filter(Boolean);
+  if (!segments.length) return '/';
+  if (['api', 'uploads', 'ws', 'assets'].includes(segments[0])) return '';
+  if (/\.[a-z0-9]+$/i.test(path)) return '';
+  if (path === '/rank') return '/rank/total';
+  if (segments[0] === 'miaomiao' && segments[1] === 'wearable') return '/watch-apps';
   if (segments[0] === 'rank' && segments.length > 2) return `/${segments.slice(0, 2).join('/')}`;
-  if (segments.length > 1 && segments[0] !== 'rank') return `/${segments[0]}`;
-  return path;
+  const normalized = segments.length > 1 && segments[0] !== 'rank' ? `/${segments[0]}` : path;
+  return PAGE_LABELS[normalized] ? normalized : '/other';
 };
 
 module.exports = { FRESHNESS_SOURCES, PAGE_LABELS, normalizeVisitorPath };

@@ -29,7 +29,6 @@
             size="small"
             clearable
             placeholder="全部分类"
-            :style="{ width: categorySelectWidth }"
           >
             <el-option label="全部分类" value="" />
             <el-option v-for="item in categories" :key="item.name" :label="item.name" :value="item.name" />
@@ -81,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, onMounted, onUnmounted, ref } from 'vue';
+import { onActivated, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Connection } from '@element-plus/icons-vue';
 import { useLayoutStore } from '../stores/layout';
@@ -108,9 +107,6 @@ const categories = ref<CategoryOption[]>([]);
 const pageSize = ref(30);
 const stackTopN = ref(8);
 const stackDays = ref(30);
-const categorySelectWidth = computed(() =>
-  selectWidthOf(['全部分类', ...categories.value.map((item) => item.name)])
-);
 const goHome = () => goBackOrHome(router);
 const loading = ref(true);
 const topAppName = ref('—');

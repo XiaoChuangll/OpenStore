@@ -839,13 +839,16 @@ onUnmounted(() => {
 }
 
 .watch-shot {
-  display: grid;
-  height: 286px;
-  min-width: 168px;
-  max-width: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 280px;
+  width: auto;
+  min-width: 140px;
+  max-width: 100%;
   flex: 0 0 auto;
-  place-items: center;
   padding: 6px;
+  box-sizing: border-box;
   overflow: hidden;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 24px;
@@ -863,8 +866,9 @@ onUnmounted(() => {
 .watch-shot img {
   display: block;
   width: auto;
+  height: auto;
   max-width: 100%;
-  height: 100%;
+  max-height: 100%;
   border-radius: 18px;
   background: var(--el-bg-color);
   object-fit: contain;
@@ -1218,8 +1222,7 @@ onUnmounted(() => {
   }
 
   .watch-shot {
-    height: 230px;
-    min-width: 136px;
+    height: 220px;
     border-radius: 20px;
   }
 

@@ -10,9 +10,10 @@
 /** 北京某天 0 点对应的 UTC 时刻（modifier 里带偏移量，如 "-3 days"） */
 const BJ_MIDNIGHT = "datetime('now','+8 hours','start of day','-8 hours'";
 
-const buildDayTrendQuery = ({ days, offset = 0 } = {}) => {
+const buildDayTrendQuery = ({ days, offset = 0, column = 'timestamp' } = {}) => {
   const span = Math.max(1, Math.floor(Number(days) || 1));
   const shift = Math.max(0, Math.floor(Number(offset) || 0));
+  const timeColumn = column === 'started_at' ? 'started_at' : 'timestamp';
 
   // 起点：今天往前 (span - 1 + shift) 天的北京 0 点
   const startExpr = `${BJ_MIDNIGHT},'-' || ? || ' days')`;
@@ -22,9 +23,9 @@ const buildDayTrendQuery = ({ days, offset = 0 } = {}) => {
 
   return {
     // 两个边界都直接比较 timestamp 列，才能用上索引（别把列包进函数里）
-    where: `timestamp >= ${startExpr} AND timestamp < ${endExpr}`,
+    where: `${timeColumn} >= ${startExpr} AND ${timeColumn} < ${endExpr}`,
     params: [span - 1 + shift, endAhead ? 1 - shift : shift - 1],
-    bucket: `strftime('%Y-%m-%d', datetime(timestamp, '+8 hours'))`
+    bucket: `strftime('%Y-%m-%d', datetime(${timeColumn}, '+8 hours'))`
   };
 };
 

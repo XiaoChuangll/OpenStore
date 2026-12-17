@@ -1,6 +1,10 @@
 import axios from 'axios';
 import { translateAppsListCall } from './upstream-compat';
 import type { Contributor, SocialLinkItem, TechStackItem } from '../utils/about';
+import {
+  getCurrentVisitorSession,
+  visitorSessionElapsedMs,
+} from '../utils/visitor-session';
 
 // Use same-origin relative base URL; Nginx/BT 反向代理到后端
 const API_URL = '/api';
@@ -129,7 +133,14 @@ export const getMonitors = async (): Promise<Monitor[]> => {
 
 export const trackVisit = async (path: string) => {
   try {
-    await apiClient.get('/public/track', { params: { path } });
+    const session = getCurrentVisitorSession();
+    await apiClient.get('/public/track', {
+      params: {
+        path,
+        sid: session.id,
+        elapsed_ms: visitorSessionElapsedMs(session),
+      },
+    });
   } catch (e) {
   }
 };

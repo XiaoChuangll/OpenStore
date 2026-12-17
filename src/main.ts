@@ -16,8 +16,10 @@ import './style.css'
 import { connectWS } from './services/ws'
 import { initContentRefresh } from './services/content-refresh'
 import { loadMaintenanceStatus } from './services/upstream-status'
+import { initVisitorSessionTracking } from './utils/visitor-session'
 
 connectWS()
+initVisitorSessionTracking()
 // 后台保存内容后（WS 广播）清掉本地缓存并通知页面刷新
 initContentRefresh()
 // 先拿到后台维护开关：维护中时所有上游请求直接快速失败，不再等网络超时

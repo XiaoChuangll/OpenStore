@@ -607,6 +607,16 @@ export interface VisitorTrendOptions {
   offset?: number;
 }
 
+export interface VisitorTrendRow {
+  date: string;
+  count: number;
+  unique_ip: number;
+  sessions?: number;
+  pageviews?: number;
+  bounces?: number;
+  duration_ms?: number;
+}
+
 export const getVisitorTrend = async (days: number = 30, options: VisitorTrendOptions = {}) => {
   const { data } = await api.get('/visitors/trend', {
     params: {
@@ -617,7 +627,7 @@ export const getVisitorTrend = async (days: number = 30, options: VisitorTrendOp
       offset: options.offset
     }
   });
-  return data as Array<{ date: string; count: number; unique_ip: number }>;
+  return data as VisitorTrendRow[];
 };
 
 export const exportVisitors = async () => {

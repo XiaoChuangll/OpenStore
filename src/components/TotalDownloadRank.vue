@@ -130,8 +130,8 @@ const pageSize = computed({
   }
 });
 
-/* 默认展示横向排名条，可切换图表 */
-const viewMode = ref<'list' | 'chart'>('list');
+/* 默认展示图表，可切换排名条 */
+const viewMode = ref<'list' | 'chart'>('chart');
 const toggleView = () => {
   viewMode.value = viewMode.value === 'list' ? 'chart' : 'list';
   if (viewMode.value === 'list') {

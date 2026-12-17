@@ -178,8 +178,8 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .rank-tabs {
-    gap: 2px;
-    padding: 0 2px;
+    gap: 10px;
+    padding: 0 10px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
@@ -187,8 +187,9 @@ onUnmounted(() => {
 
   .rank-tab {
     /* 窄屏单行横向滚动 */
-    flex: 1 0 56px;
-    padding: 0 8px 8px;
+    flex: 1 0 auto;
+    min-width: 56px;
+    padding: 0 10px 8px;
     font-size: 12px;
     line-height: 18px;
     white-space: nowrap;

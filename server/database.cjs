@@ -31,9 +31,20 @@ db.serialize(() => {
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
 
+  db.run(`CREATE TABLE IF NOT EXISTS visitor_sessions (
+    session_id TEXT PRIMARY KEY,
+    ip TEXT,
+    started_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ended_at DATETIME,
+    pageviews INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0
+  )`);
+
   // 访客表数据量大（十万级以上）时，趋势与列表查询都要按时间过滤/排序，
   // 没有索引会退化成全表扫描
   db.run('CREATE INDEX IF NOT EXISTS idx_visitors_timestamp ON visitors(timestamp)');
+  db.run('CREATE INDEX IF NOT EXISTS idx_visitor_sessions_started ON visitor_sessions(started_at)');
   db.run('CREATE INDEX IF NOT EXISTS idx_visitors_location ON visitors(location)');
   db.run('CREATE INDEX IF NOT EXISTS idx_visitors_device ON visitors(device)');
   /*
