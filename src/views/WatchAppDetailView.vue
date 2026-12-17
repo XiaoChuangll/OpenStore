@@ -119,88 +119,70 @@
           </section>
 
           <section class="panel">
-            <button
-              type="button"
-              class="section-heading section-toggle"
-              :aria-expanded="introExpanded"
-              @click="introExpanded = !introExpanded"
-            >
-              <span class="heading-copy">
-                <span class="section-title">应用介绍</span>
-                <span v-if="appDetail.brief_desc" class="section-subtitle">
-                  {{ appDetail.brief_desc }}
-                </span>
-              </span>
-              <span class="toggle-copy">
-                {{ introExpanded ? '收起' : '展开' }}
-                <el-icon class="toggle-icon" :class="{ 'is-open': introExpanded }">
-                  <ArrowDown />
-                </el-icon>
-              </span>
-            </button>
-            <el-collapse-transition>
-              <div v-show="introExpanded" class="collapsible-body">
-                <p v-if="descriptionText" class="description">{{ descriptionText }}</p>
-                <p v-else class="empty-note">暂无应用介绍</p>
+            <div class="section-heading">
+              <div>
+                <h2>应用介绍</h2>
+                <p v-if="appDetail.brief_desc">{{ appDetail.brief_desc }}</p>
               </div>
-            </el-collapse-transition>
+            </div>
+            <div
+              v-if="descriptionText"
+              class="scroll-window intro-scroll"
+              tabindex="0"
+              aria-label="应用介绍内容"
+            >
+              <p class="description">{{ descriptionText }}</p>
+            </div>
+            <p v-else class="empty-note">暂无应用介绍</p>
           </section>
         </div>
 
         <aside class="detail-side">
           <section class="panel permission-panel">
-            <button
-              type="button"
-              class="section-heading section-toggle"
-              :aria-expanded="permissionsExpanded"
-              :disabled="!permissions.length"
-              @click="permissionsExpanded = !permissionsExpanded"
-            >
-              <span class="heading-copy">
-                <span class="section-title">权限声明</span>
-                <span class="section-subtitle">
+            <div class="section-heading">
+              <div>
+                <h2>权限声明</h2>
+                <p>
                   {{ permissions.length ? permissionSummary : '该版本未声明额外权限' }}
-                </span>
-              </span>
-              <span class="toggle-right">
+                </p>
+              </div>
+              <span class="heading-actions">
                 <span class="count-pill">{{ permissions.length }}</span>
-                <span v-if="permissions.length" class="toggle-copy">
-                  {{ permissionsExpanded ? '收起' : '展开' }}
-                  <el-icon class="toggle-icon" :class="{ 'is-open': permissionsExpanded }">
-                    <ArrowDown />
-                  </el-icon>
-                </span>
               </span>
-            </button>
+            </div>
 
-            <el-collapse-transition>
-              <div v-show="permissionsExpanded && permissions.length" class="collapsible-body">
-                <div class="permission-groups">
-                  <div
-                    v-for="group in permissionGroups"
-                    :key="group.name"
-                    class="permission-group"
-                  >
-                    <h3>{{ group.name }}</h3>
-                    <ul>
-                      <li v-for="permission in group.items" :key="`${permission.permission_str}-${permission.label}`">
-                        <div class="permission-title">
-                          <strong>{{ permission.label }}</strong>
-                          <span
-                            v-if="permission.permission_str"
-                            class="permission-code"
-                            :title="permission.permission_str"
-                          >
-                            {{ permission.permission_str }}
-                          </span>
-                        </div>
-                        <p v-if="permission.description">{{ permission.description }}</p>
-                      </li>
-                    </ul>
-                  </div>
+            <div
+              v-if="permissionGroups.length"
+              class="scroll-window permission-scroll"
+              tabindex="0"
+              aria-label="权限声明内容"
+            >
+              <div class="permission-groups">
+                <div
+                  v-for="group in permissionGroups"
+                  :key="group.name"
+                  class="permission-group"
+                >
+                  <h3>{{ group.name }}</h3>
+                  <ul>
+                    <li v-for="permission in group.items" :key="`${permission.permission_str}-${permission.label}`">
+                      <div class="permission-title">
+                        <strong>{{ permission.label }}</strong>
+                        <span
+                          v-if="permission.permission_str"
+                          class="permission-code"
+                          :title="permission.permission_str"
+                        >
+                          {{ permission.permission_str }}
+                        </span>
+                      </div>
+                      <p v-if="permission.description">{{ permission.description }}</p>
+                    </li>
+                  </ul>
                 </div>
               </div>
-            </el-collapse-transition>
+            </div>
+            <p v-else class="empty-note">该版本未声明额外权限</p>
           </section>
 
           <section class="panel">
@@ -300,7 +282,7 @@ import {
   watch,
 } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowDown, ArrowLeft, ArrowRight, Close, Picture, TopRight } from '@element-plus/icons-vue';
+import { ArrowLeft, ArrowRight, Close, Picture, TopRight } from '@element-plus/icons-vue';
 import DeviceIcon from '../components/DeviceIcon.vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
 import {
@@ -336,8 +318,6 @@ const appDetail = ref<WatchAppDetail | null>(null);
 const screenshots = ref<string[]>([]);
 const viewerOpen = ref(false);
 const viewerIndex = ref(0);
-const introExpanded = ref(false);
-const permissionsExpanded = ref(false);
 
 const appId = computed(() => String(route.params.id || ''));
 const viewerUrl = computed(() => screenshots.value[viewerIndex.value] || '');
@@ -509,8 +489,6 @@ const fetchDetail = async () => {
   screenshots.value = [];
   viewerIndex.value = 0;
   viewerOpen.value = false;
-  introExpanded.value = false;
-  permissionsExpanded.value = false;
 
   if (!id) {
     loading.value = false;
@@ -781,12 +759,12 @@ onUnmounted(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 13px;
 }
 
-.section-heading h2,
-.section-title {
+.section-heading h2 {
   margin: 0;
   color: var(--el-text-color-primary);
   font-size: 15.5px;
@@ -801,79 +779,41 @@ onUnmounted(() => {
   line-height: 1.5;
 }
 
-.section-toggle {
-  width: 100%;
-  margin-bottom: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.section-toggle:disabled {
-  cursor: default;
-}
-
-.section-toggle:focus-visible {
-  outline: 2px solid var(--el-color-primary-light-5);
-  outline-offset: 4px;
-  border-radius: 6px;
-}
-
-.heading-copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.section-subtitle {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.toggle-right,
-.toggle-copy {
+.heading-actions {
   display: inline-flex;
   align-items: center;
-}
-
-.toggle-right {
   flex: 0 0 auto;
-  gap: 10px;
+  gap: 8px;
 }
 
-.toggle-copy {
-  gap: 4px;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-  transition: color 0.16s ease;
+.scroll-window {
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-extra-light);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.section-toggle:not(:disabled):hover .toggle-copy {
-  color: var(--el-color-primary);
+.scroll-window::-webkit-scrollbar {
+  display: none;
 }
 
-.toggle-icon {
-  transition: transform 0.2s ease;
+.scroll-window:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 2px;
 }
 
-.toggle-icon.is-open {
-  transform: rotate(180deg);
+.intro-scroll {
+  max-height: 240px;
 }
 
-.collapsible-body {
-  margin-top: 13px;
+.permission-scroll {
+  max-height: 300px;
 }
 
 .version-pill,
@@ -982,7 +922,7 @@ onUnmounted(() => {
   padding: 10px 11px;
   border: 1px solid var(--el-border-color-extra-light);
   border-radius: 10px;
-  background: var(--el-fill-color-extra-light);
+  background: var(--el-bg-color);
 }
 
 .permission-title {
@@ -1252,6 +1192,18 @@ onUnmounted(() => {
   .panel {
     padding: 14px 15px;
     border-radius: 14px;
+  }
+
+  .scroll-window {
+    padding: 10px;
+  }
+
+  .intro-scroll {
+    max-height: 200px;
+  }
+
+  .permission-scroll {
+    max-height: 250px;
   }
 
   .shots-panel,
