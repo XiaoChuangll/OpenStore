@@ -1,5 +1,12 @@
 <template>
-  <div class="music-view" :style="{ paddingBottom: (playerStore.showPlayer && playerStore.currentTrack) ? (isMobile ? '85px' : '100px') : '20px' }">
+  <div
+    class="music-view"
+    :style="{
+      paddingBottom: viewMode === 'playlist'
+        ? '0px'
+        : ((playerStore.showPlayer && playerStore.currentTrack) ? (isMobile ? '85px' : '100px') : '20px')
+    }"
+  >
     
 
 
@@ -191,7 +198,7 @@
       </div>
 
       <!-- Discovery Sections (Only show when no search) -->
-      <template v-if="searchResults.length === 0">
+      <template v-if="searchResults.length === 0 && viewMode !== 'playlist'">
 
       <Transition :name="transitionName" mode="out-in">
         <div v-if="viewMode === 'home'" key="home">
@@ -210,6 +217,9 @@
                             <div class="card-title-v2">每日推荐</div>
                             <div class="card-desc-v2">根据你的音乐口味 · 每日更新</div>
                         </div>
+                        <span class="card-arrow" aria-hidden="true">
+                            <el-icon :size="16"><ArrowRight /></el-icon>
+                        </span>
                     </div>
                     
                     <!-- Liked Music -->
@@ -217,26 +227,37 @@
                         <div class="card-icon-wrapper like-icon-wrapper">
                             <el-image v-if="likedPlaylistCover" :src="likedPlaylistCover" class="like-cover" fit="cover" />
                             <template v-else>
-                                <div class="like-bg-stack"></div>
-                                <el-icon :size="24" class="like-icon"><Star /></el-icon>
+                                <el-icon :size="25" class="like-icon"><Star /></el-icon>
                             </template>
                         </div>
                         <div class="card-text-v2">
                             <div class="card-title-v2">喜欢的音乐</div>
                             <div class="card-desc-v2">发现你独特的音乐品味</div>
                         </div>
+                        <span class="card-arrow" aria-hidden="true">
+                            <el-icon :size="16"><ArrowRight /></el-icon>
+                        </span>
                     </div>
                     </div>
 
                     <!-- Right Column: Private FM -->
-                <div class="right-col fm-card-v2" @click="handleFmPlay">
+                <div
+                    class="right-col fm-card-v2"
+                    :class="{ 'is-playing': playerStore.playMode === 'fm' && playerStore.isPlaying }"
+                    @click="handleFmPlay"
+                >
                     <div class="fm-bg-blur" :style="{ backgroundImage: `url(${(fmTrack && getCover(fmTrack)) || 'https://p2.music.126.net/6y-UleORITEDbvrOLV0Q8A==/5639395138885805.jpg'})` }"></div>
                     <div class="fm-content">
                     <div class="fm-cover-wrapper">
                         <el-image :src="(fmTrack && getCover(fmTrack)) || 'https://p2.music.126.net/6y-UleORITEDbvrOLV0Q8A==/5639395138885805.jpg'" class="fm-cover" fit="cover">
                         <template #placeholder><div class="fm-cover-placeholder"></div></template>
+                        <template #error>
+                            <div class="fm-cover-placeholder fm-cover-error">
+                                <el-icon :size="34"><Headset /></el-icon>
+                            </div>
+                        </template>
                         </el-image>
-                        <div class="fm-tag">私人 FM</div>
+                        <div class="fm-tag"><span class="fm-live-dot"></span>私人 FM</div>
                     </div>
                     <div class="fm-info-controls">
                             <div class="fm-info">
@@ -251,8 +272,7 @@
                             
                             <div class="fm-controls">
                                 <el-button circle size="large" class="fm-btn-play" @click.stop="handleFmPlay">
-                                <el-icon :size="24" v-if="playerStore.playMode === 'fm' && playerStore.isPlaying"><VideoPause /></el-icon>
-                                <el-icon :size="24" v-else><VideoPlay /></el-icon>
+                                <MediaIcon :name="playerStore.playMode === 'fm' && playerStore.isPlaying ? 'pause' : 'play'" class="fm-play-icon" />
                                 </el-button>
                                 <el-button circle class="fm-btn-sub fm-btn-next" @click.stop="handleFmNext">
                                 <el-icon :size="20"><CaretRight /></el-icon>
@@ -594,18 +614,26 @@
     </el-dialog>
 
     <!-- 播单详情 -->
-    <el-dialog v-model="showPlaylistDialog" title="播单" fullscreen class="playlist-dialog" append-to-body>
+    <div
+      v-if="viewMode === 'playlist'"
+      class="pl-view"
+      :class="{ 'has-player-bar': playerStore.showPlayer && playerStore.currentTrack }"
+    >
       <div class="pl-page">
         <!-- 歌单信息 + 操作 -->
         <header class="pl-hero">
           <el-image
             class="pl-cover"
-            :src="currentPlaylist?.coverImgUrl || currentPlaylist?.picUrl"
+            :src="playlistCoverSrc"
             fit="cover"
-            :preview-src-list="currentPlaylist?.coverImgUrl || currentPlaylist?.picUrl ? [currentPlaylist.coverImgUrl || currentPlaylist.picUrl] : []"
+            :preview-src-list="[playlistCoverSrc]"
             preview-teleported
           >
-            <template #error><div class="pl-cover-fallback"></div></template>
+            <template #error>
+              <div class="pl-cover-fallback">
+                <el-icon :size="32"><Headset /></el-icon>
+              </div>
+            </template>
           </el-image>
 
           <div class="pl-info">
@@ -677,7 +705,33 @@
 
         <!-- 歌曲列表 -->
         <div class="pl-list">
+          <div
+            v-if="showPlaylistSkeleton"
+            class="pl-skeleton"
+            aria-busy="true"
+            aria-label="正在加载歌曲"
+          >
+            <el-skeleton animated>
+              <template #template>
+                <div v-for="i in 8" :key="i" class="pl-skeleton-row">
+                  <el-skeleton-item variant="text" class="pl-skeleton-index" />
+                  <el-skeleton-item
+                    v-if="!['album', 'artist'].includes(currentPlaylist?.type)"
+                    variant="image"
+                    class="pl-skeleton-cover"
+                  />
+                  <div class="pl-skeleton-copy">
+                    <el-skeleton-item variant="text" class="pl-skeleton-name" />
+                    <el-skeleton-item variant="text" class="pl-skeleton-artist" />
+                  </div>
+                  <el-skeleton-item variant="text" class="pl-skeleton-duration" />
+                </div>
+              </template>
+            </el-skeleton>
+          </div>
+
           <el-table
+            v-else
             ref="playlistTableRef"
             :data="pagedPlaylistTracks"
             :show-header="false"
@@ -687,6 +741,20 @@
             :row-style="{ height: '60px' }"
             row-key="id"
           >
+            <template #empty>
+              <div class="pl-empty">
+                <span>暂无歌曲</span>
+                <el-button
+                  v-if="currentPlaylist"
+                  link
+                  type="primary"
+                  :loading="playlistRefreshing || playlistLoading"
+                  @click.stop="refreshCurrentPlaylist"
+                >
+                  重新加载
+                </el-button>
+              </div>
+            </template>
             <el-table-column v-if="isSelectionMode" width="55">
               <template #default="{ row }">
                  <el-checkbox
@@ -728,7 +796,7 @@
         </div>
 
       </div>
-    </el-dialog>
+    </div>
 
   </div>
 </template>
@@ -753,7 +821,8 @@ import { musicCache } from '../utils/cache'; // Import CacheManager
 import { downloadDirect, proxyUrl } from '../utils/music-source';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { setPageShareMeta } from '../utils/page-share';
-import { Search, Loading, Headset, VideoPlay, Download, ArrowLeft, ArrowRight, Refresh, ArrowDown, Calendar, Star, CaretRight, Delete, VideoPause, Collection, User } from '@element-plus/icons-vue';
+import MediaIcon from '../components/MediaIcon.vue';
+import { Search, Loading, Headset, Download, ArrowLeft, ArrowRight, Refresh, ArrowDown, Calendar, Star, CaretRight, Delete, Collection, User } from '@element-plus/icons-vue';
 
 defineOptions({
   name: 'MusicView'
@@ -883,21 +952,32 @@ const userPodcastLoading = ref(false);
 const userPodcastPage = ref(1);
 const userPodcastTotal = ref(0);
 
-// Playlist Dialog
-const showPlaylistDialog = ref(false);
+// 播单视图状态
+const playlistReturnMode = ref<'home' | 'radar' | 'recommend' | 'rank' | 'mine'>('home');
 const currentPlaylist = ref<any>(null);
 const playlistTracks = ref<any[]>([]);
 const totalPlaylistTracks = ref(0);
 const playlistLoading = ref(false);
 const playlistPage = ref(1);
+const PLAYLIST_FALLBACK_COVER = '/music.png';
+
+const playlistCoverSrc = computed(
+    () => currentPlaylist.value?.coverImgUrl || currentPlaylist.value?.picUrl || PLAYLIST_FALLBACK_COVER
+);
 
 const pagedPlaylistTracks = computed(() => {
     const start = (playlistPage.value - 1) * 10;
-    return playlistTracks.value.slice(start, start + 10);
+    return playlistTracks.value
+        .slice(start, start + 10)
+        .filter((item: any) => item && item.id !== undefined && item.id !== null);
 });
 
+const showPlaylistSkeleton = computed(
+    () => playlistLoading.value && pagedPlaylistTracks.value.length === 0
+);
+
 // View Mode
-const viewMode = ref<'home' | 'radar' | 'recommend' | 'rank' | 'mine'>('home');
+const viewMode = ref<'home' | 'radar' | 'recommend' | 'rank' | 'mine' | 'playlist'>('home');
 const mineSubMode = ref<'playlist' | 'podcast'>('playlist');
 
 const transitionName = ref('slide-left');
@@ -959,8 +1039,25 @@ const goBack = () => {
     router.push('/');
 };
 
+/** 打开播单视图 */
+const enterPlaylistView = () => {
+    if (viewMode.value !== 'playlist') {
+        playlistReturnMode.value = viewMode.value as 'home' | 'radar' | 'recommend' | 'rank' | 'mine';
+    }
+    playlistTracks.value = [];
+    totalPlaylistTracks.value = 0;
+    playlistPage.value = 1;
+    viewMode.value = 'playlist';
+    layoutStore.setPageInfo('播单', true, closePlaylistDialog);
+    document.title = 'OpenStore | 播单';
+    void nextTick(() => window.scrollTo({ top: 0, left: 0, behavior: 'auto' }));
+};
+
 const closePlaylistDialog = () => {
-    showPlaylistDialog.value = false;
+    if (viewMode.value === 'playlist') {
+        viewMode.value = playlistReturnMode.value || 'home';
+    }
+    if (route.path === '/music') restorePageTitle();
 };
 
 const restorePageTitle = () => {
@@ -974,35 +1071,18 @@ const restorePageTitle = () => {
     document.title = `OpenStore | ${title}`;
 };
 
-watch(showPlaylistDialog, (val) => {
-    if (val) {
-         const title = '歌单';
-         layoutStore.setPageInfo(title, true, closePlaylistDialog);
-         document.title = `OpenStore | ${title}`;
-    } else if (route.path === '/music') {
-         // 只有还留在音乐页时才把标题还原；已经跳到别的页面，标题交给路由自己管
-         restorePageTitle();
-    }
-});
-
-/*
- * 歌单详情是 teleport 到 body 的全屏弹窗，而 MusicView 又被 keep-alive 缓存：
- * 从歌单里点开歌曲后跳去播放页，弹窗不会自己关，会整个盖住播放页。
- * 所以只要路由离开音乐页，就把弹窗一并收掉。
- */
 watch(
     () => route.path,
     (path) => {
-        if (path !== '/music' && showPlaylistDialog.value) {
-            showPlaylistDialog.value = false;
+        if (path !== '/music' && viewMode.value === 'playlist') {
+            viewMode.value = playlistReturnMode.value || 'home';
         }
     }
 );
 
-// 双保险：只要音乐页被切走（含 keep-alive 的失活），歌单 / 播客弹窗一律收掉
 onDeactivated(() => {
-    if (showPlaylistDialog.value) {
-        showPlaylistDialog.value = false;
+    if (viewMode.value === 'playlist') {
+        viewMode.value = playlistReturnMode.value || 'home';
     }
 });
 
@@ -1298,14 +1378,16 @@ const fetchPodcastPrograms = async (radio: any, offset: number, limit: number) =
         const res = await proxyRequest(`${baseUrl}/dj/program?rid=${radio.id}&limit=${limit}&offset=${offset}&cookie=${cookieEncoded}`, 'GET', headers, {});
         
         if (res.data?.programs) {
-            const tracks = res.data.programs.map((p: any) => ({
-                id: p.mainSong.id,
-                name: p.name,
-                ar: p.dj ? [{ name: p.dj.nickname }] : [],
-                al: { ...radio, picUrl: p.coverUrl },
-                dt: p.duration,
-                picUrl: p.coverUrl
-            }));
+            const tracks = res.data.programs
+                .map((p: any) => ({
+                    id: p?.mainSong?.id,
+                    name: p?.name || p?.mainSong?.name || '播客节目',
+                    ar: p?.dj ? [{ name: p.dj.nickname }] : [],
+                    al: { ...radio, picUrl: p?.coverUrl },
+                    dt: p?.duration || p?.mainSong?.duration,
+                    picUrl: p?.coverUrl
+                }))
+                .filter((track: any) => track.id !== undefined && track.id !== null);
             
             for (let i = 0; i < tracks.length; i++) {
                 if (offset + i < playlistTracks.value.length) {
@@ -1329,7 +1411,7 @@ const openDjRadio = async (radio: any) => {
         type: 'podcast',
         radio: radio
     };
-    showPlaylistDialog.value = true;
+    enterPlaylistView();
     playlistLoading.value = true;
     playlistTracks.value = [];
     playlistPage.value = 1;
@@ -1350,14 +1432,16 @@ const openDjRadio = async (radio: any) => {
         }
 
         if (res.data?.programs) {
-            const tracks = res.data.programs.map((p: any) => ({
-                id: p.mainSong.id, // Use mainSong id for playback
-                name: p.name,
-                ar: p.dj ? [{ name: p.dj.nickname }] : [],
-                al: { ...radio, picUrl: p.coverUrl },
-                dt: p.duration,
-                picUrl: p.coverUrl
-            }));
+            const tracks = res.data.programs
+                .map((p: any) => ({
+                    id: p?.mainSong?.id, // Use mainSong id for playback
+                    name: p?.name || p?.mainSong?.name || '播客节目',
+                    ar: p?.dj ? [{ name: p.dj.nickname }] : [],
+                    al: { ...radio, picUrl: p?.coverUrl },
+                    dt: p?.duration || p?.mainSong?.duration,
+                    picUrl: p?.coverUrl
+                }))
+                .filter((track: any) => track.id !== undefined && track.id !== null);
             
             // If we didn't get count (sometimes happens?), assume length
             if (totalPlaylistTracks.value === 0) {
@@ -1489,8 +1573,8 @@ const handleDailyRecommend = async () => {
     if (!checkLogin()) return;
     if (!currentApi.value) return;
     
-    currentPlaylist.value = { name: '每日推荐', coverImgUrl: '' };
-    showPlaylistDialog.value = true;
+    currentPlaylist.value = { name: '每日推荐', coverImgUrl: PLAYLIST_FALLBACK_COVER };
+    enterPlaylistView();
     playlistLoading.value = true;
     playlistTracks.value = [];
     playlistPage.value = 1;
@@ -1504,6 +1588,14 @@ const handleDailyRecommend = async () => {
         const res = await proxyRequest(`${baseUrl}/recommend/songs?cookie=${cookieEncoded}`, 'GET', headers, {});
         if (res.data?.data?.dailySongs) {
              playlistTracks.value = res.data.data.dailySongs;
+             totalPlaylistTracks.value = playlistTracks.value.length;
+             const firstCover =
+                 playlistTracks.value[0]?.al?.picUrl ||
+                 playlistTracks.value[0]?.album?.picUrl ||
+                 playlistTracks.value[0]?.picUrl;
+             if (firstCover) {
+                 currentPlaylist.value = { ...currentPlaylist.value, coverImgUrl: firstCover };
+             }
         }
     } catch (e) {
         ElMessage.error('获取每日推荐失败');
@@ -1872,7 +1964,7 @@ const openAlbum = async (album: any) => {
     if (!currentApi.value) return;
     // 带上 id：刷新时可以直接重跑这个 loader
     currentPlaylist.value = { id: album.id, name: album.name, coverImgUrl: album.picUrl, type: 'album' }; // Mock playlist obj
-    showPlaylistDialog.value = true;
+    enterPlaylistView();
     playlistLoading.value = true;
     playlistTracks.value = [];
     playlistPage.value = 1;
@@ -1894,7 +1986,7 @@ const openAlbum = async (album: any) => {
 const openArtist = async (artist: any) => {
     if (!currentApi.value) return;
     currentPlaylist.value = { id: artist.id, name: artist.name, coverImgUrl: artist.picUrl, type: 'artist' };
-    showPlaylistDialog.value = true;
+    enterPlaylistView();
     playlistLoading.value = true;
     playlistTracks.value = [];
     playlistPage.value = 1;
@@ -1939,7 +2031,7 @@ const playSong = (song: any) => {
             picUrl: s.al?.picUrl || s.album?.picUrl || s.coverImgUrl
         }));
     } else if (playlistTracks.value.length > 0) {
-        list = playlistTracks.value;
+        list = playlistTracks.value.filter((item: any) => item && item.id !== undefined && item.id !== null);
     }
 
     playerStore.playTrack(track, list.length > 0 ? list : undefined);
@@ -2207,7 +2299,7 @@ const formatCount = (count: number) => {
 const openPlaylist = async (list: any, options: { fresh?: boolean } = {}) => {
     if (!currentApi.value) return;
     currentPlaylist.value = list;
-    showPlaylistDialog.value = true;
+    enterPlaylistView();
     playlistLoading.value = true;
     playlistTracks.value = [];
     playlistPage.value = 1;
@@ -2726,145 +2818,198 @@ onUnmounted(() => {
 
 .personalized-grid-v2 {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
-  gap: 20px;
-}
-
-@media (max-width: 768px) {
-  .personalized-grid-v2 {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.34fr);
+  gap: 16px;
 }
 
 .left-col {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .right-col {
-  /* Auto height */
+  min-width: 0;
 }
 
 .personalized-card-v2 {
-  background: var(--el-fill-color-darker);
-  border-radius: 12px;
-  padding: 20px;
-  cursor: pointer;
   position: relative;
-  overflow: hidden;
-  transition: transform 0.2s, box-shadow 0.2s;
   display: flex;
   align-items: center;
-  flex: 1; /* Take equal height in left col */
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 100px;
+  padding: 18px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in srgb, var(--el-color-primary) 13%, transparent) 0%,
+      transparent 48%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--el-fill-color-light) 86%, var(--el-bg-color)) 0%,
+      var(--el-bg-color) 100%
+    );
+  box-shadow: var(--el-box-shadow-lighter);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .personalized-card-v2:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--el-color-primary) 32%, var(--el-border-color));
   box-shadow: var(--card-shadow-hover);
 }
 
-.daily-card-v2, .like-card-v2 {
-  background: #2b303b; /* Dark fallback */
-  background: linear-gradient(145deg, rgba(45, 50, 65, 0.9), rgba(30, 35, 45, 0.95));
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
 .card-icon-wrapper {
-  width: 60px;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 16px;
   position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--el-color-primary) 18%, var(--el-border-color-lighter));
+  border-radius: 14px;
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-fill-color));
 }
 
 .daily-icon {
-  color: #fff;
-  opacity: 0.9;
+  color: var(--el-color-primary);
 }
+
 .daily-date {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -40%); /* Adjust for calendar icon visual center */
-  font-size: 16px;
-  font-weight: bold;
-  color: #fff;
-  margin-top: 2px;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: var(--el-color-primary);
+  color: var(--el-color-white, #fff);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .like-icon-wrapper {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-fill-color));
 }
+
 .like-icon {
-  color: #fff;
+  color: var(--el-color-primary);
 }
+
 .like-cover {
   width: 100%;
   height: 100%;
-  border-radius: 8px;
+  border-radius: inherit;
 }
 
 .card-text-v2 {
   flex: 1;
+  min-width: 0;
 }
+
 .card-title-v2 {
-  font-size: 18px;
+  margin-bottom: 4px;
+  font-size: 16px;
   font-weight: 600;
-  color: #fff;
-  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+  color: var(--el-text-color-primary);
 }
+
 .card-desc-v2 {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+}
+
+.card-arrow {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--el-text-color-placeholder);
+  background: color-mix(in srgb, var(--el-fill-color) 78%, transparent);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.personalized-card-v2:hover .card-arrow {
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
+  transform: translateX(2px);
 }
 
 /* FM Card Specifics */
 .fm-card-v2 {
   position: relative;
   display: flex;
-  /*
-   * 高度下限按最坏情况算：标题两行 + 歌手 + 专辑 + 12px 间距 + 48px 按钮 + 上下内边距。
-   * 卡片被压得比这个还矮时，按钮就会被 overflow:hidden 裁掉。
-   */
-  min-height: 210px;
-  border-radius: 12px;
+  box-sizing: border-box;
+  min-height: 212px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
   overflow: hidden;
   cursor: pointer;
-  background: #000;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-.fm-card-v2:hover {
-  box-shadow: var(--card-shadow-hover);
+  background:
+    radial-gradient(circle at 12% 30%, rgba(70, 132, 255, 0.22), transparent 38%),
+    radial-gradient(circle at 86% 76%, rgba(104, 227, 157, 0.12), transparent 44%),
+    #10131a;
+  box-shadow: 0 14px 34px -26px rgba(0, 0, 0, 0.8);
+  transition:
+    transform 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
-.fm-card-v2::after {
-  content: "";
+.fm-card-v2:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 20px 44px -26px rgba(0, 0, 0, 0.85);
+}
+
+.fm-card-v2::before {
+  content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  border: 4px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  inset: 0;
+  z-index: 1;
   pointer-events: none;
-  box-sizing: border-box;
-  z-index: 10;
+  background: linear-gradient(
+    105deg,
+    rgba(8, 10, 14, 0.92) 0%,
+    rgba(8, 10, 14, 0.64) 52%,
+    rgba(8, 10, 14, 0.74) 100%
+  );
 }
 
 .fm-bg-blur {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
+  z-index: 0;
   background-size: cover;
   background-position: center;
-  filter: blur(40px) brightness(0.6);
-  z-index: 1;
-  transform: scale(1.2); /* Prevent white edges from blur */
+  filter: blur(44px) saturate(1.25) brightness(0.72);
+  transform: scale(1.18);
 }
 
 .fm-content {
@@ -2872,95 +3017,138 @@ onUnmounted(() => {
   z-index: 2;
   flex: 1;
   min-width: 0;
-  padding: 16px;
+  padding: 18px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 18px;
 }
 
 .fm-cover-wrapper {
   position: relative;
-  width: 140px;
-  height: 140px;
+  width: 132px;
+  height: 132px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
 }
 
 .fm-cover {
+  display: block;
   width: 100%;
   height: 100%;
 }
+
 .fm-cover-placeholder {
   width: 100%;
   height: 100%;
-  background: #333;
+  background: #252930;
+}
+
+.fm-cover-error {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.62);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.13), transparent 44%),
+    linear-gradient(145deg, #2a303a, #171b22);
 }
 
 .fm-tag {
   position: absolute;
-  bottom: 6px;
-  right: 6px;
-  background: rgba(0,0,0,0.6);
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.68);
   color: #fff;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  backdrop-filter: blur(4px);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.fm-live-dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.fm-card-v2.is-playing .fm-live-dot {
+  background: #68e39d;
+  box-shadow: 0 0 0 3px rgba(104, 227, 157, 0.16);
+  animation: fm-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes fm-live-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .fm-info-controls {
   flex: 1;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 18px;
   min-width: 0;
   min-height: 0;
-  /*
-   * 这里不能用 overflow: hidden —— 它的左边和底边正好贴着下面那排按钮，
-   * 按钮 hover 放大/发亮时会被这条看不见的边切掉一角。
-   * 文字省略交给内层的 .fm-info 处理就够了。
-   */
   overflow: visible;
 }
 
 .fm-info {
-  margin-top: 0;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
 }
 
 .fm-title {
-  font-size: 24px;
-  font-weight: bold;
-  color: #fff;
-  margin-bottom: 8px;
-  line-height: 1.2;
   display: -webkit-box;
+  margin-bottom: 5px;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #fff;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .fm-artist {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.7);
   display: flex;
   align-items: center;
   gap: 6px;
   overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.74);
 }
 
 .fm-album {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 3px;
   overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.54);
 }
 
 .text-ellipsis {
@@ -2974,108 +3162,213 @@ onUnmounted(() => {
 .fm-controls {
   display: flex;
   align-items: center;
-  gap: 16px;
-  /* 按钮不参与压缩：空间不够时让文字先省略，而不是把按钮挤出去 */
+  gap: 12px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .fm-btn-play {
-  width: 48px;
-  height: 48px;
-  font-size: 24px;
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #fff;
-  transition: all 0.2s;
+  transition: transform 0.18s ease, color 0.18s ease;
 }
+
 .fm-btn-play:hover {
-  background: rgba(255, 255, 255, 0.3);
-  /* 用外发光做 hover 反馈，不改尺寸 */
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.fm-play-icon {
+  font-size: 46px;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.34));
 }
 
 .fm-btn-sub {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.8);
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.82);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
 }
+
 .fm-btn-sub:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
   color: #fff;
+  transform: translateY(-1px);
 }
 
 @media (max-width: 768px) {
-  .fm-card-v2 {
-    height: auto;
-    /* 手机上封面缩到 80，卡片跟着内容走就行 */
-    min-height: 0;
-  }
-  .fm-content {
-    height: auto;
-    padding: 12px;
+  .personalized-grid-v2 {
+    grid-template-columns: 1fr;
     gap: 12px;
   }
-  .fm-cover-wrapper {
-    width: 80px;
-    height: 80px;
-    flex-shrink: 0;
+
+  .left-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    gap: 10px;
   }
-  .fm-title {
-    font-size: 16px;
-    margin-bottom: 4px;
+
+  .personalized-card-v2 {
+    min-height: 118px;
+    padding: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 9px;
+  }
+
+  .card-icon-wrapper {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .daily-icon {
+    font-size: 28px !important;
+  }
+
+  .daily-date {
+    right: -3px;
+    bottom: -3px;
+    min-width: 18px;
+    height: 18px;
+    border-radius: 6px;
+    font-size: 10px;
+  }
+
+  .card-title-v2 {
+    margin-bottom: 2px;
+    font-size: 14px;
+  }
+
+  .card-desc-v2 {
     display: -webkit-box;
-    -webkit-line-clamp: 1;
+    white-space: normal;
+    font-size: 11.5px;
+    line-height: 1.35;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-    overflow: hidden;
   }
-  .fm-artist, .fm-album {
+
+  .card-arrow {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 24px;
+    height: 24px;
+  }
+
+  .fm-card-v2 {
+    min-height: 158px;
+  }
+
+  .fm-content {
+    height: auto;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .fm-cover-wrapper {
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+  }
+
+  .fm-title {
+    margin-bottom: 4px;
+    font-size: 18px;
+    -webkit-line-clamp: 1;
+  }
+
+  .fm-artist {
     font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
   }
-  .fm-artist .el-icon, .fm-album .el-icon {
-    display: inline-block;
-    vertical-align: -2px;
-    margin-right: 4px;
+
+  .fm-album {
+    margin-top: 2px;
+    font-size: 11.5px;
   }
+
   .fm-info-controls {
     flex-direction: row;
     align-items: center;
     gap: 10px;
     height: auto;
-    overflow: hidden; /* Ensure controls don't get pushed out if calculation fails */
+    overflow: visible;
   }
+
   .fm-info {
     flex: 1;
-    min-width: 0; /* Enable text truncation */
-    overflow: hidden;
+    min-width: 0;
   }
+
   .fm-controls {
-    gap: 0;
-    flex-shrink: 0;
+    gap: 6px;
   }
-  .fm-btn-play, .fm-btn-trash {
+
+  .fm-btn-play {
+    width: 40px;
+    height: 40px;
+  }
+
+  .fm-play-icon {
+    font-size: 40px;
+  }
+
+  .fm-btn-sub {
+    width: 34px;
+    height: 34px;
+  }
+
+  .fm-btn-trash {
     display: none;
   }
 }
 
 /* ---------- 播单页 ---------- */
+.pl-view {
+  --pl-bottom-space: 18px;
+  max-width: 1200px;
+  height: calc(100dvh - 80px);
+  box-sizing: border-box;
+  margin: 0 auto -100px;
+  padding: 8px 20px var(--pl-bottom-space);
+}
+
+.pl-view.has-player-bar {
+  --pl-bottom-space: 92px;
+}
+
 .pl-page {
   display: flex;
   flex-direction: column;
+  height: 100%;
+  min-height: 0;
   gap: 14px;
-  /* 固定高度，内部列表自己滚，信息条始终留在顶部 */
-  height: calc(100vh - 96px);
-  padding-bottom: 12px;
   box-sizing: border-box;
 }
 
 /* 歌单信息条：封面 + 名称 + 操作，一次排开 */
 .pl-hero {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
@@ -3095,9 +3388,14 @@ onUnmounted(() => {
 }
 
 .pl-cover-fallback {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  background-color: var(--el-fill-color-light);
+  color: var(--el-text-color-placeholder);
+  background:
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--el-color-primary) 16%, transparent), transparent 52%),
+    var(--el-fill-color-light);
 }
 
 .pl-info {
@@ -3135,12 +3433,78 @@ onUnmounted(() => {
 }
 
 .pl-list {
-  /* 歌曲列表是可滑动区域：内容超出就在这里面滚，不动整页 */
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+.pl-skeleton {
+  height: 100%;
+  overflow: hidden;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 14px;
+  background: var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.pl-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 2px;
+}
+
+.pl-skeleton-row :deep(.el-skeleton__item) {
+  flex: none;
+}
+
+.pl-skeleton-index {
+  width: 20px !important;
+  height: 13px !important;
+}
+
+.pl-skeleton-cover {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+}
+
+.pl-skeleton-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pl-skeleton-name {
+  width: min(42%, 260px) !important;
+  height: 14px !important;
+}
+
+.pl-skeleton-artist {
+  width: min(26%, 160px) !important;
+  height: 11px !important;
+}
+
+.pl-skeleton-duration {
+  width: 38px !important;
+  height: 12px !important;
+}
+
+.pl-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
 }
 
 /* 序号列：两位数（10）不许折行，居中 + 等宽数字 */
@@ -3170,8 +3534,12 @@ onUnmounted(() => {
 }
 
 @media (max-width: 768px) {
+  .pl-view {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
   .pl-page {
-    height: calc(100vh - 76px);
     gap: 10px;
   }
 
@@ -3476,28 +3844,39 @@ onUnmounted(() => {
     display: none;
   }
 
-  /* Personalized Cards Horizontal on Mobile */
-  .left-col {
-    flex-direction: row;
-  }
   .personalized-card-v2 {
-    padding: 12px;
-    flex-direction: column;
-    justify-content: center;
-    text-align: center;
+    min-height: 116px;
+    padding: 13px;
     gap: 8px;
   }
   .card-icon-wrapper {
     margin-right: 0;
-    width: 48px;
-    height: 48px;
+    width: 42px;
+    height: 42px;
   }
-  .daily-icon { font-size: 32px !important; }
+  .daily-icon { font-size: 26px !important; }
   .card-title-v2 {
-    font-size: 14px;
+    font-size: 13.5px;
   }
   .card-desc-v2 {
-    display: none;
+    font-size: 11px;
+  }
+  .card-arrow {
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+  }
+  .fm-content {
+    padding: 12px;
+    gap: 12px;
+  }
+  .fm-cover-wrapper {
+    width: 84px;
+    height: 84px;
+  }
+  .fm-title {
+    font-size: 16px;
   }
   .song-name-row {
     flex-wrap: nowrap;

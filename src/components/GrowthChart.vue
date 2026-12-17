@@ -5,7 +5,7 @@
         <div class="header-left">
           <span class="card-title" :class="{ 'title-link': route.path !== '/rank/growth' }" @click="goToRank">应用下载增长对比</span>
           <MaintenanceTag />
-          <el-select v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }" @change="fetchData">
+          <el-select v-if="!hideFilters" v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }">
             <el-option label="10条" :value="10" />
             <el-option label="20条" :value="20" />
             <el-option label="30条" :value="30" />
@@ -13,12 +13,12 @@
           </el-select>
         </div>
         <div class="controls">
-          <el-select v-model="timeRange" size="small" class="time-select" :style="{ width: selectWidthOf(TIME_LABELS) }" @change="fetchData">
+          <el-select v-if="!hideFilters" v-model="timeRange" size="small" class="time-select" :style="{ width: selectWidthOf(TIME_LABELS) }">
             <el-option label="最近1天" :value="1" />
             <el-option label="最近7天" :value="7" />
             <el-option label="最近30天" :value="30" />
           </el-select>
-          <el-select v-model="metricType" size="small" class="metric-select" :style="{ width: selectWidthOf(METRIC_LABELS) }" @change="updateChart">
+          <el-select v-if="!hideFilters" v-model="metricType" size="small" class="metric-select" :style="{ width: selectWidthOf(METRIC_LABELS) }">
             <el-option label="下载增长量" value="increase" />
             <el-option label="增长前下载量" value="prior" />
             <el-option label="增长后下载量" value="current" />
@@ -37,7 +37,6 @@
     </template>
     <div v-if="viewMode === 'chart'" class="chart-wrap">
       <div ref="chartRef" class="chart-box"></div>
-      <!-- 加载中：柱状骨架占端图表位置，不再是空块 -->
       <div v-if="loading && !listRows.length" class="chart-skeleton" aria-hidden="true">
         <span
           v-for="i in 12"
@@ -80,24 +79,60 @@ import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
 import { selectWidthOf } from '../utils/select-width';
 
-/** 下拉框宽度按「最长的那条选项」算，避免选中长文案时被截断 / 短文案时留白过多 */
+/** 下拉框宽度按最长选项计算 */
 const PAGE_SIZE_LABELS = ['10条', '20条', '30条', '50条'];
 const TIME_LABELS = ['最近1天', '最近7天', '最近30天'];
 const METRIC_LABELS = ['下载增长量', '增长前下载量', '增长后下载量'];
+
+const props = withDefaults(
+  defineProps<{
+    pageSize?: number;
+    timeRange?: number;
+    metricType?: string;
+    hideFilters?: boolean;
+  }>(),
+  { hideFilters: false }
+);
+const emit = defineEmits<{
+  'update:pageSize': [value: number];
+  'update:timeRange': [value: number];
+  'update:metricType': [value: string];
+}>();
 
 const router = useRouter();
 const route = useRoute();
 const chartRef = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
 
-const timeRange = ref(30);
-const pageSize = ref(30);
-const metricType = ref('increase');
+const internalTimeRange = ref(30);
+const internalPageSize = ref(30);
+const internalMetricType = ref('increase');
+const timeRange = computed({
+  get: () => props.timeRange ?? internalTimeRange.value,
+  set: (value: number) => {
+    internalTimeRange.value = value;
+    emit('update:timeRange', value);
+  }
+});
+const pageSize = computed({
+  get: () => props.pageSize ?? internalPageSize.value,
+  set: (value: number) => {
+    internalPageSize.value = value;
+    emit('update:pageSize', value);
+  }
+});
+const metricType = computed({
+  get: () => props.metricType ?? internalMetricType.value,
+  set: (value: string) => {
+    internalMetricType.value = value;
+    emit('update:metricType', value);
+  }
+});
 const chartData = ref<any[]>([]);
 const excludedPkgs = new Set<string>(['com.leisu.yuan']);
 
-/* 展示方式：chart（每次进页面都从图表开始）/ list（横向排名条） */
-const viewMode = ref<'list' | 'chart'>('chart');
+/* 默认展示横向排名条，可切换图表 */
+const viewMode = ref<'list' | 'chart'>('list');
 const toggleView = () => {
   viewMode.value = viewMode.value === 'list' ? 'chart' : 'list';
   if (viewMode.value === 'chart') initChart();
@@ -133,7 +168,6 @@ const COLLAPSED_ROWS = 10;
 const COLLAPSE_OVER = 12;
 const expanded = ref(false);
 const listWrapRef = ref<HTMLElement | null>(null);
-/** 展开按钮：动画期间当"视角锚点"，收起后不会让人跳到别的版块 */
 const moreButtonRef = ref<HTMLElement | null>(null);
 const collapsible = computed(() => listRows.value.length > COLLAPSE_OVER);
 const visibleRows = computed(() =>
@@ -178,15 +212,21 @@ const goToRank = () => {
 };
 
 const initChart = () => {
-  // 切到排名条时图表容器被销毁，切回来要重建实例
-  if (viewMode.value !== 'chart' || !chartRef.value) return;
-  
-  // Initialize chart if not exists
+  const el = chartRef.value;
+  if (viewMode.value !== 'chart' || !el) return;
+  ensureResizeObserver();
+  if (!el.clientWidth || !el.clientHeight) return;
+
   if (!chartInstance) {
-    chartInstance = echarts.init(chartRef.value);
+    chartInstance = echarts.init(el);
+    chartInstance.on('click', (params) => {
+      const item = chartData.value[params.dataIndex];
+      if (item?.app_id) {
+        router.push({ name: 'app-dashboard', query: { app_id: item.app_id } });
+      }
+    });
   }
 
-  // If no data, show empty chart or loading
   if (!chartData.value.length) {
     chartInstance.clear();
     return;
@@ -291,14 +331,7 @@ const initChart = () => {
     ]
   };
 
-  chartInstance.setOption(option, true); // Use true to not merge with previous options
-
-  chartInstance.on('click', (params) => {
-    const item = chartData.value[params.dataIndex];
-    if (item && item.app_id) {
-      router.push({ name: 'app-dashboard', query: { app_id: item.app_id } });
-    }
-  });
+  chartInstance.setOption(option, true);
 };
 
 const loading = ref(false);
@@ -387,47 +420,59 @@ const fetchData = async () => {
 };
 
 const handleResize = () => {
-  if (viewMode.value === 'chart') chartInstance?.resize();
+  if (viewMode.value !== 'chart' || !chartRef.value?.clientWidth || !chartRef.value?.clientHeight) return;
+  if (!chartInstance) {
+    initChart();
+    return;
+  }
+  chartInstance.resize();
 };
 
 let resizeObserver: ResizeObserver | null = null;
+let observedEl: HTMLElement | null = null;
 
-/*
- * 图表容器由 v-if 控制：切到排名条时容器被销毁，实例必须跟着 dispose，
- * 否则 echarts 会抱着一块不存在的 canvas；切回来再重建。
- */
+const ensureResizeObserver = () => {
+  const el = chartRef.value;
+  if (!el || el === observedEl || typeof ResizeObserver === 'undefined') return;
+  resizeObserver?.disconnect();
+  if (!resizeObserver) resizeObserver = new ResizeObserver(handleResize);
+  resizeObserver.observe(el);
+  observedEl = el;
+};
+
 watch(viewMode, async (mode) => {
   if (mode === 'chart') {
     await nextTick();
+    ensureResizeObserver();
     initChart();
   } else {
     chartInstance?.dispose();
     chartInstance = null;
+    resizeObserver?.disconnect();
+    observedEl = null;
   }
+});
+
+watch([pageSize, timeRange], () => {
+  void fetchData();
+});
+
+watch(metricType, () => {
+  if (viewMode.value === 'chart') updateChart();
 });
 
 onMounted(() => {
   fetchData();
   window.addEventListener('resize', handleResize);
-
-  // Add ResizeObserver to handle chart rendering when container size changes
-  // Useful when chart is rendered in a hidden tab or container
-  if (chartRef.value) {
-    resizeObserver = new ResizeObserver(() => {
-      chartInstance?.resize();
-    });
-    resizeObserver.observe(chartRef.value);
-  }
-  
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
-  if (resizeObserver) {
-    resizeObserver.disconnect();
-    resizeObserver = null;
-  }
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  observedEl = null;
   chartInstance?.dispose();
+  chartInstance = null;
 });
 </script>
 
@@ -436,11 +481,6 @@ onUnmounted(() => {
   margin-bottom: 20px;
 }
 
-/*
- * 列表模式时底部那颗「展开全部 / 收起」就是这张卡的页脚：
- * 卡片自身不留底部内边距，否则横线下面会空出一大块，文字看着贴在横线上。
- * （图表模式不动 —— 那里的 300px 图表需要这层内边距。）
- */
 .chart-card.is-list-view :deep(.el-card__body) {
   padding-bottom: 0;
 }

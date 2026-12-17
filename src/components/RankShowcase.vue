@@ -403,18 +403,49 @@ const barWidth = (value: number) => {
 /* 窄屏：领奖台仍三列，列表两行折叠 */
 @media (max-width: 768px) {
   .podium {
-    gap: 8px;
+    align-items: stretch;
+    gap: 6px;
   }
+
   .podium-item {
-    padding: 14px 6px 10px;
+    gap: 4px;
+    padding: 14px 5px 10px;
   }
+
+  .podium-item.is-rank-1 {
+    transform: translateY(-4px);
+  }
+
+  .podium-rank-badge {
+    top: 6px;
+    left: 6px;
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+
   .podium-icon {
     width: 44px;
     height: 44px;
     border-radius: 11px;
   }
+
+  .podium-name {
+    display: -webkit-box;
+    min-height: 30px;
+    white-space: normal;
+    line-height: 15px;
+    font-size: 12px;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
   .podium-value {
-    font-size: 17px;
+    font-size: 16px;
+  }
+
+  .podium-sub {
+    display: none;
   }
 
   .rank-row {
@@ -426,6 +457,7 @@ const barWidth = (value: number) => {
     column-gap: 8px;
     padding: 8px 6px;
   }
+
   .rank-index { grid-area: idx; }
   .rank-icon { grid-area: icon; width: 26px; height: 26px; }
   .rank-name { grid-area: name; }

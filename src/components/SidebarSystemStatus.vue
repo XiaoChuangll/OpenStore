@@ -75,10 +75,13 @@ onBeforeUnmount(() => store.stop());
 <style scoped>
 .rail-status {
   flex: none;
-  display: block;
+  display: flex;
+  flex-direction: column;
   width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   text-align: left;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 10px;
@@ -248,6 +251,6 @@ onBeforeUnmount(() => store.stop());
 }
 
 .rs-progress {
-  margin-top: 10px;
+  margin-top: auto;
 }
 </style>

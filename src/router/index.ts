@@ -7,11 +7,14 @@ const LoginView = () => import('../views/LoginView.vue');
 const NotFoundView = () => import('../views/NotFoundView.vue');
 const TotalRankView = () => import('../views/TotalRankView.vue');
 const GrowthRankView = () => import('../views/GrowthRankView.vue');
+const NewStarRankView = () => import('../views/NewStarRankView.vue');
+const DailyKingsView = () => import('../views/DailyKingsView.vue');
 const HistoryRankView = () => import('../views/HistoryRankView.vue');
 const NonHuaweiRankView = () => import('../views/NonHuaweiRankView.vue');
-const CategoryRankView = () => import('../views/CategoryRankView.vue');
 const AppDashboardView = () => import('../views/AppDashboardView.vue');
 const NextAppDetailView = () => import('../views/NextAppDetailView.vue');
+const WatchAppsView = () => import('../views/WatchAppsView.vue');
+const WatchAppDetailView = () => import('../views/WatchAppDetailView.vue');
 const AppCardView = () => import('../views/AppCardView.vue');
 const AppsView = () => import('../views/AppsView.vue');
 const UpdatesView = () => import('../views/UpdatesView.vue');
@@ -62,6 +65,26 @@ const router = createRouter({
       name: 'next-app-detail',
       component: NextAppDetailView,
       meta: { title: '应用详情', description: '查看应用详细信息、评分、评论和更新历史。' }
+    },
+    {
+      path: '/watch-apps',
+      alias: '/miaomiao/wearable',
+      name: 'watch-apps',
+      component: WatchAppsView,
+      meta: {
+        title: '手表应用',
+        description: '浏览鸿蒙手表应用，查看手表专属截图、版本更新日志与权限声明。'
+      }
+    },
+    {
+      path: '/watch-apps/:id',
+      alias: '/miaomiao/wearable/:id',
+      name: 'watch-app-detail',
+      component: WatchAppDetailView,
+      meta: {
+        title: '手表应用详情',
+        description: '查看手表应用截图、版本、更新日志和权限声明。'
+      }
     },
     {
       path: '/app/:id',
@@ -118,6 +141,18 @@ const router = createRouter({
       meta: { title: '飙升榜', description: '查看OpenStore应用飙升榜，发现潜力应用。' }
     },
     {
+      path: '/rank/rising',
+      name: 'rising-rank',
+      component: NewStarRankView,
+      meta: { title: '新星榜', description: '发现早期应用增长最快的细分赛道与潜力方向。' }
+    },
+    {
+      path: '/rank/daily-kings',
+      name: 'daily-kings-rank',
+      component: DailyKingsView,
+      meta: { title: '每日下载王', description: '按日期回顾每日下载量最高的应用，观察头部应用轮换。' }
+    },
+    {
       path: '/system-status',
       name: 'system-status',
       component: () => import('../views/SystemStatusView.vue'),
@@ -149,9 +184,7 @@ const router = createRouter({
     },
     {
       path: '/rank/category',
-      name: 'category-rank',
-      component: CategoryRankView,
-      meta: { title: '分类榜', description: '按应用分类查看下载量增长，找出正在上涨的赛道。' }
+      redirect: '/rank/rising'
     },
     {
       path: '/rank/rating',

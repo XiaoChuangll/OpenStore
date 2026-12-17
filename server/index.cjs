@@ -359,7 +359,8 @@ app.use(async (req, res, next) => {
   if (path.extname(rawPath)) return next();
 
   const cleanPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : '/';
-  const appMatch = /^\/(?:apps|updates\/app)\/([^/]+)$/.exec(cleanPath);
+  const appMatch = /^\/(?:apps|updates\/app|watch-apps|miaomiao\/wearable)\/([^/]+)$/.exec(cleanPath);
+  const isWatchAppPath = /^\/(?:watch-apps|miaomiao\/wearable)\/[^/]+$/.test(cleanPath);
   // 旧版应用卡片路由 /app/:id，内容与应用详情页同源
   const appCardMatch = /^\/app\/([^/]+)$/.exec(cleanPath);
   const topicMatch = /^\/topics\/([^/]+)$/.exec(cleanPath);
@@ -400,7 +401,9 @@ app.use(async (req, res, next) => {
       ? { title: `应用卡片 - ${SITE_NAME}`, description: '查看应用卡片信息。' }
       : isAppDashboard
         ? { title: `应用数据面板 - ${SITE_NAME}`, description: '查看应用的下载、评分与版本趋势。' }
-        : { title: `应用详情 - ${SITE_NAME}`, description: '查看应用详细信息、评分、版本与更新历史。' };
+        : isWatchAppPath
+          ? { title: `手表应用详情 - ${SITE_NAME}`, description: '查看手表应用截图、版本更新日志与权限声明。' }
+          : { title: `应用详情 - ${SITE_NAME}`, description: '查看应用详细信息、评分、版本与更新历史。' };
     card = appCard || { ...fallback, image: SITE_LOGO_URL };
   } else if (musicSection) {
     const sectionCard = isCrawler ? await fetchMusicSectionShareCard(musicSection) : null;

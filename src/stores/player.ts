@@ -16,6 +16,17 @@ export interface Track {
   picUrl?: string; // Sometimes directly on track
 }
 
+/** 过滤缺少有效 id 的曲目 */
+const isPlayableTrack = (value: unknown): value is Track => {
+  if (!value || typeof value !== 'object') return false;
+  const id = (value as { id?: unknown }).id;
+  return (typeof id === 'number' && Number.isFinite(id))
+    || (typeof id === 'string' && id.trim() !== '');
+};
+
+const cleanTrackList = (value: unknown): Track[] =>
+  Array.isArray(value) ? value.filter(isPlayableTrack) : [];
+
 export const usePlayerStore = defineStore('player', () => {
   const currentTrack = ref<Track | null>(null);
   const playlist = ref<Track[]>([]);
@@ -52,8 +63,14 @@ export const usePlayerStore = defineStore('player', () => {
 
   const persistQueue = () => {
     try {
-      let list = playlist.value;
-      let index = currentIndex.value;
+      let list = cleanTrackList(playlist.value);
+      const currentTrackId = currentTrack.value?.id ?? null;
+      const foundIndex = currentTrackId == null
+        ? -1
+        : list.findIndex((track) => track.id === currentTrackId);
+      let index = foundIndex >= 0
+        ? foundIndex
+        : Math.min(Math.max(currentIndex.value, 0), Math.max(list.length - 1, 0));
 
       // 队列太长时只留当前曲目附近的一段，避免把 localStorage 撑爆
       if (list.length > QUEUE_STORAGE_LIMIT) {
@@ -72,7 +89,9 @@ export const usePlayerStore = defineStore('player', () => {
           index,
           playlist: list,
           playMode: playMode.value,
-          personalFm: playMode.value === 'fm' ? personalFm.value.slice(0, QUEUE_STORAGE_LIMIT) : [],
+          personalFm: playMode.value === 'fm'
+            ? cleanTrackList(personalFm.value).slice(0, QUEUE_STORAGE_LIMIT)
+            : [],
         })
       );
     } catch {
@@ -92,12 +111,25 @@ export const usePlayerStore = defineStore('player', () => {
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.playlist) || parsed.playlist.length === 0) return null;
+      const playlist = cleanTrackList(parsed.playlist);
+      if (playlist.length === 0) return null;
+      const trackId = typeof parsed.trackId === 'number' && Number.isFinite(parsed.trackId)
+        ? parsed.trackId
+        : null;
+      const storedIndex = typeof parsed.index === 'number' && Number.isFinite(parsed.index)
+        ? parsed.index
+        : 0;
+      const foundIndex = trackId == null
+        ? -1
+        : playlist.findIndex((track) => track.id === trackId);
       return {
-        trackId: typeof parsed.trackId === 'number' ? parsed.trackId : null,
-        index: typeof parsed.index === 'number' ? parsed.index : 0,
-        playlist: parsed.playlist,
+        trackId,
+        index: foundIndex >= 0
+          ? foundIndex
+          : Math.min(Math.max(storedIndex, 0), playlist.length - 1),
+        playlist,
         playMode: parsed.playMode === 'fm' ? 'fm' : 'normal',
-        personalFm: Array.isArray(parsed.personalFm) ? parsed.personalFm : [],
+        personalFm: cleanTrackList(parsed.personalFm),
       };
     } catch {
       return null;
@@ -235,16 +267,21 @@ export const usePlayerStore = defineStore('player', () => {
   };
 
   const playTrack = async (track: Track, list?: Track[]) => {
+    if (!isPlayableTrack(track)) return;
+
     // Note: Do NOT reset playMode here. Let the caller decide.
     // If we are in FM mode, this track is an FM track.
     if (playMode.value === 'fm') {
         lastFmTrack.value = track;
     }
 
-    if (list) {
-      playlist.value = [...list];
-      currentIndex.value = list.findIndex(t => t.id === track.id);
+    const playableList = cleanTrackList(list);
+    if (playableList.length > 0) {
+      playlist.value = playableList;
+      const foundIndex = playableList.findIndex(t => t.id === track.id);
+      currentIndex.value = foundIndex >= 0 ? foundIndex : 0;
     } else {
+       playlist.value = cleanTrackList(playlist.value);
        // Check if track is in current playlist
        const foundIndex = playlist.value.findIndex(t => t.id === track.id);
        if (foundIndex !== -1) {

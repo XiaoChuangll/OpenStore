@@ -41,6 +41,14 @@ const PAGE_SHARE_META = {
   '/music': { title: '音乐', description: '畅听海量音乐，发现你的专属歌单。' },
   '/player': { title: '正在播放', description: '查看当前播放的歌曲、进度与播放队列。' },
   '/apps': { title: '应用', description: '浏览 OpenStore 全部应用，查找你需要的工具和游戏。' },
+  '/watch-apps': {
+    title: '手表应用',
+    description: '浏览鸿蒙手表应用，查看手表专属截图、版本更新日志与权限声明。'
+  },
+  '/miaomiao/wearable': {
+    title: '手表应用',
+    description: '浏览鸿蒙手表应用，查看手表专属截图、版本更新日志与权限声明。'
+  },
   '/updates': { title: '今日上新', description: '获取最新应用更新和新上架应用信息。' },
   '/topics': { title: '专题', description: '跟随专题逛鸿蒙生态，发现值得一试的应用。' },
   '/articles': { title: '文章', description: '阅读 OpenStore 发布的最新文章与专题内容。' },

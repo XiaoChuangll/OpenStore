@@ -6,7 +6,7 @@ import { useLayoutStore } from './stores/layout';
 import { usePlayerStore } from './stores/player';
 import { useRouter, useRoute } from 'vue-router';
 import PlayerBar from './components/PlayerBar.vue';
-import SidebarSystemStatus from './components/SidebarSystemStatus.vue';
+import SidebarCardDeck from './components/SidebarCardDeck.vue';
 import BugIcon from './components/BugIcon.vue';
 import RankNavigation from './components/RankNavigation.vue';
 import BrandMark from './components/BrandMark.vue';
@@ -14,9 +14,9 @@ import { waitForRouteChange } from './utils/route-change';
 import { goBackOrHome } from './utils/route-scroll';
 import { morphNavigate } from './utils/player-morph';
 import {
-  Moon, Sunny, ArrowLeft, Compass, Refresh, Collection, Close, Edit,
+  Moon, Sunny, ArrowLeft, ArrowDown, Compass, Refresh, Collection, Close, Edit, Opportunity,
   InfoFilled, CaretRight, Document, Grid, Trophy, TrendCharts, Histogram, Connection,
-  DataAnalysis, Star, Medal, WarningFilled,
+  Star, Medal, WarningFilled, Watch,
 } from '@element-plus/icons-vue';
 import { useAuthStore } from './stores/auth';
 import { applyPageMeta, pageShareMeta } from './utils/page-share';
@@ -51,6 +51,8 @@ const ROUTE_TITLES: Record<string, string> = {
   player: '播放器',
   apps: '应用',
   'next-app-detail': '应用详情',
+  'watch-apps': '手表应用',
+  'watch-app-detail': '手表应用详情',
   'app-card-detail': '应用详情',
   'app-cards': '应用卡片',
   updates: '更新',
@@ -60,9 +62,10 @@ const ROUTE_TITLES: Record<string, string> = {
   'app-dashboard': '应用看板',
   'total-rank': '总榜',
   'growth-rank': '飙升榜',
+  'rising-rank': '新星榜',
   'history-rank': '历史榜',
+  'daily-kings-rank': '每日下载王',
   'non-huawei-rank': '第三方',
-  'category-rank': '分类榜',
   'rating-rank': '评分榜',
   'reputation-rank': '口碑榜',
   'system-status': '系统状态',
@@ -109,6 +112,13 @@ const isRankRoute = computed(() => shellPath.value.startsWith('/rank'));
 const isMusicRoute = computed(() => shellPath.value === '/music');
 const isPlaybackRoute = computed(() => isMusicRoute.value || shellPath.value === '/player');
 const isPlayerPage = computed(() => shellPath.value === '/player');
+const isWatchRoute = computed(
+  () =>
+    shellPath.value === '/watch-apps' ||
+    shellPath.value.startsWith('/watch-apps/') ||
+    shellPath.value === '/miaomiao/wearable' ||
+    shellPath.value.startsWith('/miaomiao/wearable/')
+);
 
 /** 前台侧栏：只在非后台、非播放态显示 */
 const showRail = computed(() => !isAdminRoute.value && !isPlaybackRoute.value);
@@ -121,8 +131,15 @@ const showPlayerBar = computed(
     (isDesktopViewport.value || isMusicRoute.value)
 );
 
-/* 进入播放页强制深色、离开恢复用户原本的偏好 */
-watch(isPlayerPage, (onPlayerPage) => themeStore.setForcedDark(onPlayerPage), { immediate: true });
+// 播放页强制深色并使用透明 theme-color。
+const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+const defaultThemeColor = themeColorMeta?.getAttribute('content') || '#409EFF';
+
+watch(isPlayerPage, (onPlayerPage) => {
+  themeStore.setForcedDark(onPlayerPage);
+  document.documentElement.classList.toggle('is-player-page', onPlayerPage);
+  themeColorMeta?.setAttribute('content', onPlayerPage ? 'transparent' : defaultThemeColor);
+}, { immediate: true });
 
 /*
  * 左侧导航（Qmart 式分组侧栏）。分组与 OpenStore 原有入口一一对应，
@@ -134,6 +151,7 @@ const railBrowseGroup: { label: string; items: RailItem[] } = {
   items: [
     { path: '/', label: '探索', icon: Compass, match: (p) => p === '/' },
     { path: '/apps', label: '应用', icon: Grid, match: (p) => p === '/apps' || p.startsWith('/apps/') || p === '/app-cards' || p.startsWith('/app/') || p === '/dashboard' },
+    { path: '/watch-apps', label: '手表专区', icon: Watch, match: (p) => p === '/watch-apps' || p.startsWith('/watch-apps/') || p === '/miaomiao/wearable' || p.startsWith('/miaomiao/wearable/') },
     { path: '/topics', label: '专题', icon: Collection, match: (p) => p === '/topics' || p.startsWith('/topics/') },
     { path: '/updates', label: '更新', icon: Refresh, match: (p) => p === '/updates' || p.startsWith('/updates/') },
   ],
@@ -143,9 +161,10 @@ const railRankGroup: { label: string; items: RailItem[] } = {
   items: [
     { path: '/rank/total', label: '总榜', icon: Trophy, match: (p) => p === '/rank/total' },
     { path: '/rank/growth', label: '飙升榜', icon: TrendCharts, match: (p) => p === '/rank/growth' },
+    { path: '/rank/rising', label: '新星榜', icon: Opportunity, match: (p) => p === '/rank/rising' },
     { path: '/rank/history', label: '下载量', icon: Histogram, match: (p) => p === '/rank/history' },
+    { path: '/rank/daily-kings', label: '每日下载王', icon: Sunny, match: (p) => p === '/rank/daily-kings' },
     { path: '/rank/non-huawei', label: '第三方', icon: Connection, match: (p) => p === '/rank/non-huawei' },
-    { path: '/rank/category', label: '分类榜', icon: DataAnalysis, match: (p) => p === '/rank/category' },
     { path: '/rank/rating', label: '评分榜', icon: Star, match: (p) => p === '/rank/rating' },
     { path: '/rank/reputation', label: '口碑榜', icon: Medal, match: (p) => p === '/rank/reputation' },
   ],
@@ -172,7 +191,11 @@ const subDockItems = [
 ];
 
 /** 移动端当前栏目（用于弹出菜单高亮 / 触发按钮图标） */
-const activeTab = computed(() => (shellPath.value.startsWith('/articles') ? '/articles' : shellPath.value));
+const activeTab = computed(() => {
+  if (shellPath.value.startsWith('/articles')) return '/articles';
+  if (isWatchRoute.value) return '/watch-apps';
+  return shellPath.value;
+});
 
 /** 移动端紧凑按钮里唱片外圈的进度环 */
 const radius = 14;
@@ -192,6 +215,7 @@ const syncViewport = () => {
 const themeIcon = computed(() => (themeStore.isDark ? Moon : Sunny));
 
 const activeIcon = computed(() => {
+  if (isWatchRoute.value) return Watch;
   switch (route.path) {
     case '/apps': return Grid;
     case '/topics': return Collection;
@@ -309,7 +333,17 @@ watch(
     const isDetailPage = /^\/(topics|articles)\/[^/]+$/.test(route.path);
     const hideHeaderTitle = isDetailPage || route.path === '/player';
     const title = hideHeaderTitle ? '' : ((route.query.title as string) || (route.meta.title as string) || 'OpenStore');
-    const isRoot = ['/', '/apps', '/updates', '/topics', '/submit', '/articles', '/about'].includes(route.path);
+    const isRoot = [
+      '/',
+      '/apps',
+      '/watch-apps',
+      '/miaomiao/wearable',
+      '/updates',
+      '/topics',
+      '/submit',
+      '/articles',
+      '/about',
+    ].includes(route.path);
     const isRankPage = route.path.startsWith('/rank');
     layoutStore.setPageInfo(title, !isRoot, isRankPage ? () => router.push('/') : () => goBackOrHome(router));
     nextTick(syncHeaderScrolled);
@@ -363,7 +397,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 </script>
 
 <template>
-  <el-container class="layout-container" :class="{ 'has-rail': showRail }">
+  <el-container class="layout-container" :class="{ 'has-rail': showRail, 'is-player': isPlayerPage }">
     <!-- 左侧导航（Qmart 式固定侧栏，仅前台） -->
     <aside v-if="showRail" class="store-rail">
       <!-- 品牌位即「隐藏式」登录入口：未登录点进后台登录，已登录点开后台菜单 -->
@@ -448,7 +482,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 
       <!-- 系统状态紧凑条：放在「更多」分组下方、投稿上方 -->
       <div class="rail-status-wrap">
-        <SidebarSystemStatus />
+        <SidebarCardDeck />
       </div>
 
       <div class="rail-footer">
@@ -469,7 +503,8 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
       </div>
     </aside>
 
-    <el-header class="header" :class="{ 'is-header-scrolled': isHeaderScrolled }">
+    <!-- 保留 el-header 以维持 el-container 纵向布局 -->
+    <el-header v-show="!isPlayerPage" class="header" :class="{ 'is-header-scrolled': isHeaderScrolled }">
       <div class="header-left">
         <el-button
           v-if="layoutStore.showBackButton"
@@ -521,7 +556,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
         <el-button
           v-if="!isPlayerPage"
           class="header-theme-toggle"
-          :class="{ 'is-admin': isAdminRoute }"
+          :class="{ 'is-admin': isAdminRoute, 'is-no-rail': !showRail }"
           :icon="themeIcon"
           circle
           @click="handleThemeToggle"
@@ -529,7 +564,19 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
       </div>
     </el-header>
 
-    <el-main class="main-content" :class="{ 'main-content--overflow-visible': isAdminDashboard }">
+    <!-- 播放页收起按钮 -->
+    <button
+      v-if="isPlayerPage && layoutStore.showBackButton"
+      type="button"
+      class="player-back"
+      aria-label="收起播放页"
+      title="收起"
+      @click="handleBack"
+    >
+      <el-icon :size="22"><ArrowDown /></el-icon>
+    </button>
+
+    <el-main class="main-content" :class="{ 'main-content--overflow-visible': isAdminDashboard, 'main-content--player': isPlayerPage }">
       <div v-if="showMaintenanceUi" class="upstream-banner">
         <el-icon><WarningFilled /></el-icon>
         <span>服务正在维护，部分数据可能暂时不可用，请稍后再试</span>
@@ -539,7 +586,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
       </div>
       <router-view v-slot="{ Component }">
         <keep-alive
-          include="HomeView,MusicView,PlayerView,AppsView,UpdatesView,TopicView,TotalRankView,GrowthRankView,HistoryRankView,NonHuaweiRankView,CategoryRankView,RatingRankView,ReputationRankView,InviteTestView,AppCardView,ArticlesView,AboutView,SubmissionView,SystemStatusView,ArticleDetailView,TopicDetailView,UpdatesAppDetailView,AppDashboardView,NextAppDetailView"
+          include="HomeView,MusicView,PlayerView,AppsView,WatchAppsView,WatchAppDetailView,UpdatesView,TopicView,TotalRankView,GrowthRankView,NewStarRankView,DailyKingsView,HistoryRankView,NonHuaweiRankView,RatingRankView,ReputationRankView,InviteTestView,AppCardView,ArticlesView,AboutView,SubmissionView,SystemStatusView,ArticleDetailView,TopicDetailView,UpdatesAppDetailView,AppDashboardView,NextAppDetailView"
           :max="30"
         >
           <component :is="Component" :key="`${route.path}::${maintenanceEpoch}`" />
@@ -566,6 +613,10 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
           <div class="mobile-nav-item" :class="{ active: activeTab === '/apps' }" @click="navigateTo('/apps')">
             <el-icon :size="20"><Grid /></el-icon>
             <span class="mobile-nav-label">应用</span>
+          </div>
+          <div class="mobile-nav-item" :class="{ active: activeTab === '/watch-apps' }" @click="navigateTo('/watch-apps')">
+            <el-icon :size="20"><Watch /></el-icon>
+            <span class="mobile-nav-label">手表</span>
           </div>
           <div class="mobile-nav-item" :class="{ active: activeTab === '/topics' }" @click="navigateTo('/topics')">
             <el-icon :size="20"><Collection /></el-icon>
@@ -651,6 +702,11 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   padding-bottom: 100px; /* 给迷你播放条留位置 */
 }
 
+.main-content--player {
+  padding: 0;
+  overflow-x: hidden;
+}
+
 /* 维护提示条：后台手动开启或上游连续 5xx 时出现，维护结束自动消失 */
 .upstream-banner {
   display: flex;
@@ -703,12 +759,10 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   display: flex;
   align-items: center;
   gap: 11px;
-  border-bottom: 1px solid var(--el-border-color);
   box-sizing: border-box;
   flex: none;
 }
 
-/* el-dropdown 外层撑满宽度，保证品牌行的底边线与顶栏一致 */
 .rail-brand-wrap {
   display: block;
   width: 100%;
@@ -953,8 +1007,8 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   .header-theme-toggle {
     display: none;
   }
-  /* 后台页面没有前台侧栏，顶栏保留一个切换按钮 */
-  .header-theme-toggle.is-admin {
+  .header-theme-toggle.is-admin,
+  .header-theme-toggle.is-no-rail {
     display: inline-flex;
   }
   .layout-container.has-rail .header {
@@ -975,15 +1029,12 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   background-color: transparent;
   -webkit-backdrop-filter: blur(0px) saturate(100%);
   backdrop-filter: blur(0px) saturate(100%);
-  /* 分割线常显：和左侧品牌栏的底边线对齐成一条贯穿的线 */
-  border-bottom: 1px solid var(--el-border-color);
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   transition:
     background-color 300ms ease-out,
-    border-color 300ms ease-out,
     -webkit-backdrop-filter 300ms ease-out,
     backdrop-filter 300ms ease-out;
   padding: 0 16px;
@@ -997,7 +1048,6 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   background-color: color-mix(in srgb, var(--el-bg-color) 78%, transparent);
   -webkit-backdrop-filter: blur(var(--header-blur)) saturate(140%);
   backdrop-filter: blur(var(--header-blur)) saturate(140%);
-  border-bottom-color: var(--el-border-color);
 }
 
 .header::after {
@@ -1027,6 +1077,37 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   .header::after {
     display: none;
   }
+}
+
+.player-back {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 1600;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--el-text-color-primary);
+  opacity: 0.82;
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.player-back:hover {
+  opacity: 1;
+  color: var(--el-color-primary);
+}
+
+.player-back:active {
+  transform: scale(0.9);
 }
 
 .header-left {
@@ -1155,6 +1236,10 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   }
   .layout-container {
     padding-top: 60px;
+  }
+
+  .layout-container.is-player {
+    padding-top: 0;
   }
 }
 
@@ -1337,6 +1422,13 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
 </style>
 
 <style>
+/* 播放页背景跟随封面主色 */
+html.is-player-page,
+html.is-player-page body {
+  background-color: color-mix(in srgb, var(--player-canvas, var(--el-bg-color)) 30%, var(--el-bg-color));
+  overscroll-behavior: none;
+}
+
 .fade-slide-enter-active,
 .fade-slide-leave-active {
   transition: all 0.3s ease;

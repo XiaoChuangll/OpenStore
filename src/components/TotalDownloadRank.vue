@@ -5,7 +5,7 @@
         <div class="header-left">
           <span class="card-title" :class="{ 'title-link': route.path !== '/rank/total' }" @click="goToRank">总下载榜</span>
           <MaintenanceTag />
-          <el-select v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }" @change="fetchData">
+          <el-select v-if="!hideFilters" v-model="pageSize" size="small" :style="{ width: selectWidthOf(PAGE_SIZE_LABELS) }">
             <el-option label="10条" :value="10" />
             <el-option label="20条" :value="20" />
             <el-option label="30条" :value="30" />
@@ -42,7 +42,6 @@
     </template>
     <div v-if="viewMode === 'chart'" class="chart-wrap">
       <div ref="chartRef" class="chart-box"></div>
-      <!-- 加载中：给图表位置一个柱状骨架，不再是空块/转圈 -->
       <div v-if="loading && !visibleRows.length" class="chart-skeleton" aria-hidden="true">
         <span
           v-for="i in 12"
@@ -106,6 +105,15 @@ import { selectWidthOf } from '../utils/select-width';
 /** 下拉框宽度按「最长的那条选项」算 */
 const PAGE_SIZE_LABELS = ['10条', '20条', '30条', '50条'];
 
+const props = withDefaults(
+  defineProps<{
+    pageSize?: number;
+    hideFilters?: boolean;
+  }>(),
+  { hideFilters: false }
+);
+const emit = defineEmits<{ 'update:pageSize': [value: number] }>();
+
 const router = useRouter();
 const route = useRoute();
 // 注意别叫 apps：fetchData 里有个同名的局部数组（let apps = ...），会把这个 ref 遮住
@@ -113,19 +121,23 @@ const appRows = ref<any[]>([]);
 const loading = ref(true);
 const showTotal = ref(true);
 const showIncrement = ref(false);
-const pageSize = ref(30);
+const internalPageSize = ref(30);
+const pageSize = computed({
+  get: () => props.pageSize ?? internalPageSize.value,
+  set: (value: number) => {
+    internalPageSize.value = value;
+    emit('update:pageSize', value);
+  }
+});
 
-/*
- * 两种展示方式：
- *   chart —— 原来的「竖柱 + 折线 + 悬浮图标 + 缩放条」图表
- *   list  —— 横向排名条（手机上好读）
- * 右上角按钮切换。四个榜单页都以图表为准：回到页面 / 刷新都从图表开始，
- * 所以不把选择写进 localStorage（免得上次切到列表，下次进来还以为"默认不是图表"）。
- */
-const viewMode = ref<'list' | 'chart'>('chart');
+/* 默认展示横向排名条，可切换图表 */
+const viewMode = ref<'list' | 'chart'>('list');
 const toggleView = () => {
   viewMode.value = viewMode.value === 'list' ? 'chart' : 'list';
-  if (viewMode.value === 'list') showIncrement.value = false, showTotal.value = true;
+  if (viewMode.value === 'list') {
+    showIncrement.value = false;
+    showTotal.value = true;
+  }
 };
 
 const goToRank = () => {
@@ -134,10 +146,7 @@ const goToRank = () => {
   }
 };
 
-/*
- * 两个标签现在当「看哪个指标」用：条形永远画当前选中的那个，另一个作为小字跟着。
- * 这样既不用双 Y 轴，也不会出现"两个都关掉"的空卡片；再点一次当前标签就切到另一个。
- */
+// 排名条模式单选当前指标。
 const primaryMetric = computed<'total' | 'increment'>(() =>
   showIncrement.value && !showTotal.value ? 'increment' : 'total'
 );
@@ -146,11 +155,7 @@ const selectMetric = (metric: 'total' | 'increment') => {
   showTotal.value = next === 'total';
   showIncrement.value = next === 'increment';
 };
-/*
- * 两个标签在两种视图下语义不同（故意的）：
- *   排名条：单选，决定"条形画哪个指标"，另一个作为小字。
- *   图表：沿用原来的开关语义，柱（总量）和线（增量）各自显示/隐藏，可以同时开。
- */
+// 图表模式可同时显示总量与增量。
 const toggleTotal = () => {
   if (viewMode.value === 'chart') {
     showTotal.value = !showTotal.value;
@@ -201,7 +206,6 @@ const COLLAPSE_OVER = 12; // 超过这个条数才值得折叠
 const expanded = ref(false);
 /** 折叠容器：切换展开/收起时给它做高度补间 */
 const listWrapRef = ref<HTMLElement | null>(null);
-/** 展开按钮：动画期间当"视角锚点"，收起后不会让人跳到别的版块 */
 const moreButtonRef = ref<HTMLElement | null>(null);
 const collapsible = computed(() => listRows.value.length > COLLAPSE_OVER);
 const visibleRows = computed(() =>
@@ -312,9 +316,10 @@ const buildChartOption = (data: any[]) => {
 };
 
 const renderChart = () => {
-  if (!chartRef.value) return;
+  const el = chartRef.value;
+  if (!el || !el.clientWidth || !el.clientHeight) return;
   if (!chartInstance) {
-    chartInstance = echarts.init(chartRef.value);
+    chartInstance = echarts.init(el);
     chartInstance.on('click', (params) => {
       const item = appRows.value[params.dataIndex];
       if (item?.app_id) router.push({ name: 'app-dashboard', query: { app_id: item.app_id } });
@@ -345,16 +350,37 @@ const disposeChart = () => {
 };
 
 const handleResize = () => {
-  if (viewMode.value === 'chart') chartInstance?.resize();
+  if (viewMode.value !== 'chart' || !chartRef.value) return;
+  if (!chartRef.value.clientWidth || !chartRef.value.clientHeight) return;
+  if (!chartInstance) {
+    renderChart();
+    return;
+  }
+  chartInstance.resize();
+};
+
+let resizeObserver: ResizeObserver | null = null;
+let observedEl: HTMLElement | null = null;
+
+const ensureResizeObserver = () => {
+  const el = chartRef.value;
+  if (!el || el === observedEl || typeof ResizeObserver === 'undefined') return;
+  resizeObserver?.disconnect();
+  if (!resizeObserver) resizeObserver = new ResizeObserver(handleResize);
+  resizeObserver.observe(el);
+  observedEl = el;
 };
 
 // 切到图表：等 DOM 出现再画；切回排名条：把实例释放掉，别留着占内存
 watch(viewMode, async (mode) => {
   if (mode === 'chart') {
     await nextTick();
+    ensureResizeObserver();
     renderChart();
   } else {
     disposeChart();
+    resizeObserver?.disconnect();
+    observedEl = null;
   }
 });
 
@@ -362,14 +388,9 @@ watch(viewMode, async (mode) => {
 watch(appRows, () => {
   if (viewMode.value === 'chart') renderChart();
 });
-
 const fetchData = async () => {
   try {
-    /*
-     * 多要几条再裁：服务端的「屏蔽异常应用」是直接从 /apps/query 的结果里删掉那几条的
-     * （上游 total 不变），所以正好要 30 条时会只到手 29 条 —— 榜单一列就少一个。
-     * 这里按 pageSize + 余量请求，裁到 pageSize 即可。
-     */
+    // 多取余量抵消屏蔽过滤。
     const FETCH_EXTRA = 6;
     let apps = [];
     const listResponse = await hmApi.get<any>('/apps/list/1', {
@@ -460,13 +481,21 @@ const fetchData = async () => {
   }
 };
 
+watch(pageSize, () => {
+  void fetchData();
+});
+
 onMounted(() => {
   fetchData();
+  ensureResizeObserver();
   window.addEventListener('resize', handleResize);
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+  observedEl = null;
   disposeChart();
 });
 </script>
@@ -476,11 +505,6 @@ onUnmounted(() => {
   margin-bottom: 20px;
 }
 
-/*
- * 列表模式时，底部那颗「展开全部 / 收起」就是这张卡的页脚：
- * 卡片自身不留底部内边距，否则横线下面会空出一大块，文字看着贴在横线上。
- * （图表模式不动 —— 那里的 300px 图表需要这层内边距。）
- */
 .chart-card.is-list-view :deep(.el-card__body) {
   padding-bottom: 0;
 }
@@ -520,13 +544,11 @@ onUnmounted(() => {
 }
 
 .view-toggle {
-  /* 图标按钮给个固定方形，免得和标签挤在一起时被压扁 */
   width: 24px;
   height: 24px;
   padding: 0;
 }
 
-/* 底部的「展开全部 / 收起」：整行按钮压一条上边框，和堆叠图那张卡的入口样式一致 */
 .rank-more {
   display: flex;
   align-items: center;
@@ -534,14 +556,12 @@ onUnmounted(() => {
   gap: 6px;
   width: 100%;
   margin-top: 6px;
-  /* 上下要对称：之前写的 8px/2px 会把文字压到中线下面去 */
   padding: 10px 2px;
   border: 0;
   border-top: 1px solid var(--el-border-color-lighter);
   background: transparent;
   color: var(--el-text-color-regular);
   font-size: 12px;
-  /* 同「名次清单」：行高按字体算，文字才和图标在同一中线上 */
   line-height: 1;
   cursor: pointer;
   transition: color 0.2s ease;

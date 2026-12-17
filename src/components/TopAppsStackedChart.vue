@@ -3,7 +3,6 @@
     <template #header>
       <div class="card-header">
         <div class="header-left">
-          <!-- 标题可点：和下面那张经典图表卡一样，点了进对应榜单页 -->
           <span
             class="title"
             :class="{ 'title-link': route.path !== rankPath }"
@@ -13,13 +12,13 @@
           </span>
           <MaintenanceTag />
         </div>
-        <div class="controls">
-          <el-select v-model="topN" size="small" :style="{ width: selectWidthOf(TOP_N_LABELS) }" @change="load">
+        <div v-if="!hideFilters" class="controls">
+          <el-select v-model="topN" size="small" :style="{ width: selectWidthOf(TOP_N_LABELS) }">
             <el-option label="Top 6" :value="6" />
             <el-option label="Top 8" :value="8" />
             <el-option label="Top 10" :value="10" />
           </el-select>
-          <el-select v-model="days" size="small" :style="{ width: selectWidthOf(DAY_LABELS) }" @change="load">
+          <el-select v-model="days" size="small" :style="{ width: selectWidthOf(DAY_LABELS) }">
             <el-option label="14 天" :value="14" />
             <el-option label="30 天" :value="30" />
             <el-option label="60 天" :value="60" />
@@ -30,7 +29,6 @@
 
     <div v-loading="loading && rows.length > 0" class="stacked-body">
       <div ref="chartRef" class="stacked-chart"></div>
-      <!-- 加载中：给图表位置一个柱状骨架，不再是空块/转圈 -->
       <div v-if="loading && !rows.length" class="chart-skeleton" aria-hidden="true">
         <span
           v-for="i in 12"
@@ -40,7 +38,6 @@
         ></span>
       </div>
 
-      <!-- 名次清单默认折叠：卡片主体留给图，需要明细再展开（展开/收起带高度补间） -->
       <button
         v-if="rows.length"
         ref="listToggleRef"
@@ -58,16 +55,10 @@
         <span class="rank-toggle-hint">{{ listOpen ? '收起' : '展开' }}</span>
       </button>
 
-      <!--
-        只有清单本身进"裁剪容器"（高度补间靠它）。
-        上面的按钮刻意留在外面：放在容器里的话，补间期间它会被一起裁掉，
-        它的位置会先跳到终点、再被滚动补偿追回来 —— 就是"展开不跟随、折叠顿一下"的成因。
-      -->
       <div ref="listWrapRef">
         <ol v-if="rows.length" v-show="listOpen" class="rank-list">
         <li v-for="(row, index) in rows" :key="row.pkg" class="rank-row" @click="goToApp(row)">
           <span class="rank-no">{{ String(index + 1).padStart(2, '0') }}</span>
-          <!-- 前面这枚小图标：加载不出来时退回同色色块，颜色仍和图表一一对应 -->
           <el-image :src="row.icon" class="rank-icon-sm" fit="cover">
             <template #error>
               <span class="rank-icon-sm-fallback" :style="{ backgroundColor: row.color }"></span>
@@ -83,18 +74,13 @@
           </li>
         </ol>
       </div>
-      <!-- 注意这里是独立条件，不能跟着上面的 v-if 走：清单折叠时 rows 仍然有值，
-           用 v-else-if 会在收起状态下误显示"暂无历史数据" -->
       <el-empty v-if="!loading && !rows.length" description="暂无历史数据" :image-size="70" />
     </div>
   </el-card>
 </template>
 
 <script setup lang="ts">
-/**
- * 榜单的「堆叠用量图」：取下载量最高的几个应用，按天算下载增量，
- * 一条一个颜色堆起来看谁在涨；下面配一份带名次 / 总量 / 变化率的清单。
- */
+/** 堆叠用量图与名次清单 */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowDown, ArrowRight } from '@element-plus/icons-vue';
 import { animateHeightChange } from '../utils/collapse-animate';
@@ -105,7 +91,7 @@ import MaintenanceTag from './MaintenanceTag.vue';
 import { getAppsByCategory } from '../services/next-api';
 import { selectWidthOf } from '../utils/select-width';
 
-/** 下拉框宽度按「最长的那条选项」算 */
+/** 下拉框宽度按最长选项计算 */
 const TOP_N_LABELS = ['Top 6', 'Top 8', 'Top 10'];
 const DAY_LABELS = ['14 天', '30 天', '60 天'];
 
@@ -117,25 +103,20 @@ let chart: echarts.ECharts | null = null;
 let lastChartW = 0;
 let lastChartH = 0;
 
-/*
- * 同一套组件给四个榜单页签复用：
- * - title：卡片标题（各页签写自己的说法）
- * - rankBy=growth：清单按涨幅从高到低排（“增长对比”页签）
- * - excludeHuawei：候选人里先剔掉华为系应用（“非华为应用下载榜”页签）
- * - mode：increment=每天新增下载（总榜 / 增长对比 / 非华为）
- *         cumulative=累计下载量（“下载量历史”页签，看长期走势）
- * - category：跟着同页榜单卡的分类筛选走，只统计该分类下的应用（非华为榜页签）
- */
 const props = withDefaults(
   defineProps<{
     title?: string;
     rankBy?: 'total' | 'growth';
     excludeHuawei?: boolean;
     mode?: 'increment' | 'cumulative';
-    /** 默认看多少天（组件默认 30；累计口径的调用方会传 60，走势才看得出来） */
+    /** 默认展示天数 */
     defaultDays?: number;
     /** 分类名（上游 kind_name）；空表示不限分类 */
     category?: string;
+    /** 外部受控筛选：传入后由页面顶部概览卡控制 */
+    topN?: number;
+    days?: number;
+    hideFilters?: boolean;
   }>(),
   {
     title: '热门应用用量',
@@ -143,13 +124,32 @@ const props = withDefaults(
     excludeHuawei: false,
     mode: 'increment',
     defaultDays: 30,
-    category: ''
+    category: '',
+    hideFilters: false
   }
 );
+const emit = defineEmits<{
+  'update:topN': [value: number];
+  'update:days': [value: number];
+}>();
 
 const loading = ref(false);
-const topN = ref(8);
-const days = ref(props.defaultDays);
+const internalTopN = ref(8);
+const internalDays = ref(props.defaultDays);
+const topN = computed({
+  get: () => props.topN ?? internalTopN.value,
+  set: (value: number) => {
+    internalTopN.value = value;
+    emit('update:topN', value);
+  }
+});
+const days = computed({
+  get: () => props.days ?? internalDays.value,
+  set: (value: number) => {
+    internalDays.value = value;
+    emit('update:days', value);
+  }
+});
 
 interface RankRow {
   appId: string;
@@ -255,10 +255,7 @@ const buildDailyIncrements = (raw: any, window: string[]) => {
   return window.map((day) => incrementByDay.get(day) || 0);
 };
 
-/**
- * 累计模式：取每天最后一次快照的累计下载量，中间没有采集到的日子用上一个值顺延，
- * 这样每一列都是「到那天为止的累计」，能看出长期走势。
- */
+/** 用每日最后快照构建累计序列。 */
 const buildDailyCumulative = (raw: any, window: string[]) => {
   const payload = raw?.data ?? raw;
   const list = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
@@ -304,15 +301,10 @@ const changeOfCumulative = (values: number[]) => {
 
 const renderChart = () => {
   const el = chartRef.value;
-  // 容器还没布局好（隐藏的页签里 clientWidth/Height 是 0）就先不画，
-  // 等 ResizeObserver 拿到真实尺寸再补画，避免画成一小团
+  // 等待容器获得有效尺寸。
   if (!el || !el.clientWidth || !el.clientHeight) return;
   if (!chart) chart = echarts.init(el);
 
-  /*
-   * 某一天一条数据都没有时（上游那天没采集），画一根虚线空柱当骨架，
-   * 这样整排柱子不会出现一个突兀的空缺（参考页就是这么处理的）。
-   */
   const dayTotals = dates.value.map((_, index) =>
     rows.value.reduce((sum, row) => sum + (row.values[index] || 0), 0)
   );
@@ -321,7 +313,6 @@ const renderChart = () => {
 
   chart.setOption(
     {
-      // 图里不放图例：下面的清单就是图例（每行带同色小方块），整块看起来是一件东西
       grid: { left: 8, right: 12, top: 12, bottom: 4, containLabel: true },
       tooltip: {
         trigger: 'axis',
@@ -368,7 +359,6 @@ const renderChart = () => {
         {
           name: '暂无数据',
           type: 'bar',
-          // 和堆叠柱同一列：负间距把它压到堆叠柱上
           barGap: '-100%',
           barMaxWidth: 26,
           silent: true,
@@ -394,13 +384,11 @@ const load = async () => {
   loading.value = true;
   try {
     const window = recentDates(days.value);
-    // 多取两条：列表里偶尔有缺 pkg_name 的脏数据，裁掉后仍要凑够 topN
-    // 非华为榜要先剔掉华为系应用，所以候选人取多得多
+    // 多取候选以抵消脏数据和排除条件。
     const pageSize = props.excludeHuawei ? 60 : topN.value + 4;
 
     let apps: any[];
     if (props.category) {
-      // 选了分类：和下面那张榜单卡同一口径（按 kind_name 精确查 + 同样的非华为条件）
       const categoryRes: any = await getAppsByCategory(props.category, 1, pageSize, undefined, undefined, {
         sort: 'download_count',
         desc: true,
@@ -412,7 +400,6 @@ const load = async () => {
         page_size: pageSize,
         sort: 'download_count',
         desc: true,
-        // 这里确实要用到总量 / 开发者 / 图标，所以取详细字段
         detail: true
       });
       apps = normalizeList(listResponse);
@@ -446,7 +433,6 @@ const load = async () => {
         values
       };
     });
-    // 「增长对比」页签：清单按涨幅排，谁涨得快谁在前面
     if (props.rankBy === 'growth') {
       rows.value = [...rows.value].sort((a, b) => b.change - a.change);
     }
@@ -462,7 +448,6 @@ const load = async () => {
 };
 
 const goToApp = (row: RankRow) => {
-  // 详情页路由吃的是 app_id（C 开头那个），不是包名
   const target = row.appId || row.pkg;
   if (!target) return;
   router.push({ path: `/apps/${encodeURIComponent(target)}`, query: { title: row.name } });
@@ -483,7 +468,6 @@ const goToRank = () => {
 const handleResize = () => {
   const el = chartRef.value;
   if (!el || !el.clientWidth || !el.clientHeight) return;
-  // 之前在隐藏容器里没画成的，这时补一次完整渲染
   if (!chart) {
     renderChart();
     return;
@@ -496,19 +480,19 @@ const handleResize = () => {
 
 let chartObserver: ResizeObserver | null = null;
 
-// 分类变了（同页榜单卡上的筛选）：重新取数，图跟着换
 watch(
   () => props.category,
   () => {
     void load();
   }
 );
+watch([topN, days], () => {
+  void load();
+});
 
 onMounted(() => {
   load();
   window.addEventListener('resize', handleResize);
-  // 首页「榜单排行」是懒加载的页签：组件可能在容器还没拿到宽度时挂载，
-  // 靠这个观察器在尺寸就绪后补画 / 重排
   if (typeof ResizeObserver !== 'undefined' && chartRef.value) {
     chartObserver = new ResizeObserver(() => handleResize());
     chartObserver.observe(chartRef.value);
@@ -557,11 +541,6 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  /*
-   * 不用 gap：折叠时下面那个列表容器是空的，但作为 flex 子元素仍会占一份 gap，
-   * 结果开关底下凭空多出 14px、看着贴在横线上。改成给图表加下边距，
-   * 间距该有的一样有，空容器不再凭空占位。
-   */
   gap: 0;
 }
 
@@ -580,10 +559,7 @@ onUnmounted(() => {
   margin-left: auto;
 }
 
-/*
-  名次清单：参考开源数据页的写法 ——
-  宽屏排成多列（每列都是 名次 + 色块 + 名称 + 总量 + 涨跌 的单行），窄屏自动落回单列。
-*/
+/* 名次清单 */
 .rank-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -591,15 +567,9 @@ onUnmounted(() => {
   margin: 0;
   padding: 0;
   list-style: none;
-  /* 不画分隔线：图 + 清单是一整块 */
 }
 
-/* 名次清单的折叠开关：一条轻量的整行按钮，不抢图的注意力 */
 .stacked-rank-card :deep(.el-card__body) {
-  /*
-   * 开关是这张卡的"页脚"：卡片自身不要再留底部内边距。
-   * 否则横线下面会有三十来 px 空白，文字看着就贴在横线上、而不是"下方这块区域"的中间。
-   */
   padding-bottom: 0;
 }
 
@@ -608,14 +578,12 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   width: 100%;
-  /* 上下各留一点呼吸感（对称，保持居中） */
   padding: 9px 2px;
   border: 0;
   border-top: 1px solid var(--el-border-color-lighter);
   background: transparent;
   color: var(--el-text-color-regular);
   font-size: 12px;
-  /* 行高按字体算：默认的 normal 会让文字比图标低 2px，看着就是"不居中" */
   line-height: 1;
   cursor: pointer;
   transition: color 0.2s ease;
@@ -663,7 +631,6 @@ onUnmounted(() => {
   color: var(--el-text-color-placeholder);
 }
 
-/* 名次后面这枚小图标：占位和原来的色块差不多，加载失败时退回同色块 */
 .rank-icon-sm {
   width: 16px;
   height: 16px;

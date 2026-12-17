@@ -11,6 +11,12 @@ vi.mock('vue-router', () => ({
 describe('SystemStatusView 自动探测', () => {
   const fetchMock = vi.fn(async () => ({ ok: true, status: 200 }) as any);
   const probeCalls = () => fetchMock.mock.calls.length;
+  class MockEventSource {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: Event) => void) | null = null;
+    addEventListener() {}
+    close() {}
+  }
 
   const mountInKeepAlive = () => {
     const show = ref(true);
@@ -27,6 +33,7 @@ describe('SystemStatusView 自动探测', () => {
   beforeEach(() => {
     fetchMock.mockClear();
     vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('EventSource', MockEventSource);
     vi.useFakeTimers();
   });
 

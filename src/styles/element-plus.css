@@ -296,13 +296,43 @@ html .el-dialog__title {
 
 html .el-dialog__body {
   padding: 8px 20px 4px;
-  /* 内容超高时在弹窗内部滚动，底部按钮始终可见 */
+}
+
+/* 非全屏弹窗内容区滚动 */
+html .el-dialog:not(.is-fullscreen) .el-dialog__body {
   max-height: 72vh;
   overflow-y: auto;
 }
 
 html .el-dialog__footer {
   padding: 12px 20px 18px;
+}
+
+/* 全屏弹窗覆盖 Safari 视口并保留内部滚动 */
+@supports (height: 100lvh) {
+  html .el-overlay,
+  html .el-overlay-dialog {
+    height: 100lvh;
+    bottom: auto;
+  }
+
+  html .el-overlay-dialog {
+    display: flex;
+    flex-direction: column;
+  }
+
+  html .el-dialog.is-fullscreen {
+    height: 100lvh;
+    max-height: 100lvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  html .el-dialog.is-fullscreen .el-dialog__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
 }
 
 /* border-card 页签默认是直角，补上圆角跟全站卡片对齐 */
@@ -603,6 +633,84 @@ html .el-radio-button:not(:first-child) .el-radio-button__inner {
 html .el-radio-button__original-radio:checked + .el-radio-button__inner {
   border-color: var(--el-color-primary) !important;
   box-shadow: none;
+}
+
+/* 榜单筛选控件 */
+.rank-hero .filter-group,
+.rising-hero .filter-group {
+  min-width: 0;
+}
+
+.rank-hero .filter-group .el-radio-group,
+.rising-hero .filter-group .el-radio-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rank-hero .filter-group .el-radio-button,
+.rising-hero .filter-group .el-radio-button {
+  margin: 0;
+}
+
+.rank-hero .filter-group .el-radio-button__inner,
+.rising-hero .filter-group .el-radio-button__inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--el-border-color) !important;
+  border-radius: 9px !important;
+  background: var(--el-fill-color-lighter);
+  box-shadow: none !important;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 1;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.rank-hero .filter-group .el-radio-button__inner:hover,
+.rising-hero .filter-group .el-radio-button__inner:hover {
+  border-color: color-mix(in srgb, var(--el-color-primary) 42%, var(--el-border-color)) !important;
+  color: var(--el-color-primary);
+}
+
+.rank-hero .filter-group .el-radio-button__original-radio:checked + .el-radio-button__inner,
+.rising-hero .filter-group .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  border-color: var(--el-color-primary) !important;
+  background: var(--el-color-primary);
+  color: var(--el-color-white, #fff);
+}
+
+.rank-hero .filter-group .el-select__wrapper,
+.rising-hero .filter-group .el-select__wrapper {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--el-fill-color-lighter);
+  box-shadow: 0 0 0 1px var(--el-border-color) inset;
+  font-size: 12px;
+  transition: box-shadow 0.16s ease;
+}
+
+.rank-hero .filter-group .el-select__wrapper:hover,
+.rising-hero .filter-group .el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 42%, var(--el-border-color)) inset;
+}
+
+.rank-hero .filter-group .el-select__wrapper.is-focused,
+.rising-hero .filter-group .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+
+.rank-hero .filter-group .el-select__selected-item,
+.rising-hero .filter-group .el-select__selected-item {
+  font-size: 12px;
+  line-height: 1;
 }
 
 /* Prevent layout shift when dialog opens (Element Plus adds padding-right to body) */

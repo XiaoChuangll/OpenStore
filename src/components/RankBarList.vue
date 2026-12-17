@@ -1,9 +1,5 @@
 <template>
-  <!--
-    通用「横向排名条」列表：给几张榜单卡当图表的替代视图用。
-    一行一个条目：排名 · 图标 · 名称 · 条形 · 数值 · 另一个指标（小字）。
-    窄屏自动折成两行，不依赖旋转标签或缩放条。
-  -->
+  <!-- 横向排名条列表 -->
   <div class="rank-bar-list">
     <!-- 加载中：骨架；已有数据时再用遮罩刷新 -->
     <div v-if="loading && !sortedRows.length" class="rb-skeleton-list">
@@ -47,8 +43,8 @@
           <i :class="`is-${tone}`" :style="{ width: barWidthOf(row.value) }"></i>
         </span>
 
-        <span class="rb-value">{{ formatCount(row.value) }}</span>
-        <span v-if="row.sub" class="rb-sub">{{ row.sub }}</span>
+        <span class="rb-value">{{ row.valueText || formatCount(row.value) }}</span>
+        <span v-if="row.sub" class="rb-sub" :title="row.sub">{{ row.sub }}</span>
       </li>
     </ol>
     <p v-if="!loading && !sortedRows.length" class="rb-empty">暂无数据</p>
@@ -67,6 +63,8 @@ export interface RankBarRow {
   value: number;
   /** 右侧小字：通常是"另一个指标"，比如总量模式下显示 +增量 */
   sub?: string;
+  /** 右侧主数值的自定义展示文本；缺省按 value 自动格式化 */
+  valueText?: string;
   app_id?: string;
   pkg_name?: string;
 }
@@ -91,11 +89,7 @@ const sortedRows = computed(() =>
   props.sort === 'none' ? props.rows : [...props.rows].sort((a, b) => b.value - a.value)
 );
 
-/*
- * 条形按「本榜最大值 → 100%、最小值 → 12%」映射。
- * 榜单数据往往很平（比如下载量前 30 名彼此差不到 6%），从 0 起算会画出
- * 一堆一样长的条；这里只表达名次间的相对差距，真实数值就印在条形右边。
- */
+// 相对映射条形宽度。
 const barWidthOf = (value: number) => {
   const values = sortedRows.value.map((row) => Number(row.value) || 0);
   const max = Math.max(...values, 0);
@@ -119,7 +113,6 @@ const formatCount = (value: number) => {
   min-height: 120px;
 }
 
-/* 加载骨架：一行一个占位，避免出现转圈遮罩 */
 .rb-skeleton-list {
   display: flex;
   flex-direction: column;
@@ -168,14 +161,8 @@ const formatCount = (value: number) => {
 .rb-row {
   display: grid;
   align-items: center;
-  /*
-   * 序号 | 图标 | 名称 | 条形 | 主数值 | 小字
-   *
-   * 每行是各自独立的 grid，所以最后两列不能给 auto —— 那样列宽按本行的文字算，
-   * 行与行之间数值、小字就对不齐（数值长短不一，条形末端也会参差不齐）。
-   * 固定住这两列，所有行才共用同一套竖向基准线。
-   */
-  grid-template-columns: 26px 22px minmax(84px, 1fr) minmax(60px, 1.2fr) 84px 140px;
+  /* 固定列宽保证各行对齐 */
+  grid-template-columns: 26px 22px minmax(84px, 1fr) minmax(60px, 1.2fr) 84px clamp(140px, 18vw, 240px);
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
@@ -183,9 +170,9 @@ const formatCount = (value: number) => {
   transition: background-color 0.2s ease;
 }
 
-/* 不显示序号时，那一列必须一起去掉，否则整行会往前错位一格（名称被挤进 22px 的图标列） */
+/* 无序号时移除序号列 */
 .rb-row.no-index {
-  grid-template-columns: 22px minmax(84px, 1fr) minmax(60px, 1.2fr) 84px 140px;
+  grid-template-columns: 22px minmax(84px, 1fr) minmax(60px, 1.2fr) 84px clamp(140px, 18vw, 240px);
 }
 
 .rb-row:hover {
@@ -269,7 +256,9 @@ const formatCount = (value: number) => {
 
 .rb-sub {
   min-width: 62px;
+  overflow: hidden;
   text-align: right;
+  text-overflow: ellipsis;
   font-size: 11px;
   color: var(--el-text-color-secondary);
   white-space: nowrap;
@@ -282,24 +271,24 @@ const formatCount = (value: number) => {
   color: var(--el-text-color-placeholder);
 }
 
-/* 窄屏折两行：第一行 序号+图标+名称+数值，第二行 条形（跨整行）+ 小字 */
 @media (max-width: 768px) {
   .rb-row {
-    /* 最后一列同样固定宽度，不然窄屏下每行的数值 / 小字也对不齐 */
-    grid-template-columns: 24px 20px minmax(0, 1fr) 132px;
+    grid-template-columns: 24px 20px minmax(0, 1fr) auto;
     grid-template-areas:
       'idx icon name value'
-      '.   .    bar  sub';
-    row-gap: 5px;
+      '.   .    bar  bar'
+      '.   .    sub  sub';
+    row-gap: 4px;
     column-gap: 8px;
     padding: 8px 6px;
   }
 
   .rb-row.no-index {
-    grid-template-columns: 20px minmax(0, 1fr) 132px;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
     grid-template-areas:
       'icon name value'
-      '.    bar  sub';
+      '.    bar  bar'
+      '.    sub  sub';
   }
 
   .rb-index { grid-area: idx; }
@@ -307,6 +296,10 @@ const formatCount = (value: number) => {
   .rb-name { grid-area: name; }
   .rb-bar { grid-area: bar; }
   .rb-value { grid-area: value; }
-  .rb-sub { grid-area: sub; min-width: 0; }
+  .rb-sub {
+    grid-area: sub;
+    min-width: 0;
+    text-align: left;
+  }
 }
 </style>

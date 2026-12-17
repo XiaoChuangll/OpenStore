@@ -1,23 +1,16 @@
 <template>
-  <div class="player-view" :style="accentVars">
-    <!-- 环境底色：把封面放大模糊铺满，再压一层主题色蒙层，颜色跟着歌曲走 -->
-    <div
-      v-if="track"
-      class="ambient"
-      :style="{ backgroundImage: `url(${cover})` }"
-      aria-hidden="true"
-    ></div>
-
-    <!-- 流光：几团主题色的光斑缓慢漂移，压在环境底色之上、内容之下 -->
+  <div class="player-page" :style="accentVars">
+    <!-- 流光背景 -->
     <div class="aurora" aria-hidden="true">
       <span class="aurora-blob aurora-blob--a"></span>
       <span class="aurora-blob aurora-blob--b"></span>
       <span class="aurora-blob aurora-blob--c"></span>
     </div>
 
-    <template v-if="track">
-      <div class="player-layout" :class="{ 'has-queue': showQueue, 'no-enter-animation': skipEnterAnimation }">
-      <div ref="playerMain" class="player-main">
+    <div class="player-view">
+      <template v-if="track">
+        <div class="player-layout" :class="{ 'has-queue': showQueue, 'no-enter-animation': skipEnterAnimation }">
+        <div ref="playerMain" class="player-main">
       <!-- 唱片 + 歌曲信息 -->
       <section class="stage">
         <div class="disc" :class="{ 'is-spinning': isPlaying }">
@@ -325,9 +318,10 @@
           </li>
         </ul>
         <p v-else class="panel-hint">播放队列是空的</p>
-      </aside>
+        </aside>
+        </div>
+      </template>
       </div>
-    </template>
   </div>
 </template>
 
@@ -378,7 +372,9 @@ const skipEnterAnimation = ref(
 const isPlaying = computed(() => playerStore.isPlaying);
 const isFm = computed(() => playerStore.playMode === 'fm');
 const duration = computed(() => playerStore.duration || 0);
-const playlist = computed(() => playerStore.playlist || []);
+const playlist = computed(() =>
+  (playerStore.playlist || []).filter((item) => item && item.id !== undefined && item.id !== null)
+);
 const loading = computed(() => playerStore.loading);
 
 const cover = computed(() => {
@@ -397,12 +393,14 @@ const artistText = computed(() => {
 const albumText = computed(() => track.value?.al?.name || track.value?.album?.name || '');
 
 const artistOf = (t: Track) => {
+  if (!t) return '未知歌手';
   const list = t.ar || t.artists || [];
   const names = list.map((a) => a?.name).filter(Boolean);
   return names.length ? names.join(' / ') : '未知歌手';
 };
 
 const durationOf = (t: Track) => {
+  if (!t) return 0;
   const raw = t.dt || t.duration || 0;
   return raw > 1000 ? raw / 1000 : raw;
 };
@@ -681,6 +679,14 @@ const accentVars = computed(() => {
   return buildColorVars('primary', accent.value, themeStore.isDark);
 });
 
+watch(
+  accent,
+  (value) => {
+    document.documentElement.style.setProperty('--player-canvas', value || '');
+  },
+  { immediate: true }
+);
+
 const measurePalette = () => {
   const el = palettePanel.value;
   if (!el) return;
@@ -901,99 +907,83 @@ const lyricTrackStyle = computed(() => ({
 </script>
 
 <style scoped>
+.player-page {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100lvh;
+}
+
 .player-view {
   /* 细一点的进度/音量轨道 + 小滑块，比 Element Plus 默认的更秀气 */
   --el-slider-height: 4px;
   --el-slider-button-size: 14px;
   position: relative;
+  z-index: 1;
   max-width: 640px;
   margin: 0 auto;
-  padding: 8px 20px 32px;
-  /*
-   * 入场动画放在 .player-layout 上而不是这里：
-   * 动画关键帧带 transform，而「带 transform 的祖先」会成为 position: fixed 后代的包含块。
-   * 放在这一层，动画那 0.4 秒里 .ambient / .aurora 会被按这个 640px 容器定位，
-   * 表现为进页面瞬间背景被框成一块（亮色流光会让它特别明显）。
-   * .player-layout 是那两个背景图层的兄弟节点，动画挂它身上不影响它们。
-   */
+  padding: 20px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
 }
 
-/*
- * 环境背景：固定铺满视口，封面放大 + 重模糊，再用主题色蒙层压暗，
- * 保证上面的文字和卡片始终清晰。颜色跟着当前歌曲的封面走。
- */
-.ambient {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-size: cover;
-  background-position: center;
-  filter: blur(64px) saturate(1.6) brightness(1.05);
-  transform: scale(1.35);
-  opacity: 0.5;
-  transition: opacity 0.4s ease;
-}
-
-.ambient::after {
-  content: '';
+/* 流光背景 */
+.aurora {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--el-bg-color) 62%, transparent) 0%,
-    color-mix(in srgb, var(--el-bg-color) 80%, transparent) 55%,
-    var(--el-bg-color) 100%
-  );
-}
-
-html.dark .ambient {
-  filter: blur(64px) saturate(1.5) brightness(0.5);
-  opacity: 0.9;
-}
-
-/*
- * 流光背景：三团主题色的光斑在视口里缓慢漂移 + 轻微缩放，形成流动的光感。
- * 位置夹在「环境底色」之上、内容之下（内容在 .player-layout 里是 z-index: 1）。
- * 颜色只取主题色和它的浅色梯度，所以换配色时流光会跟着变。
- */
-.aurora {
-  position: fixed;
-  inset: 0;
   z-index: 0;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
 }
 
 .aurora-blob {
   position: absolute;
-  width: 52vmax;
-  height: 52vmax;
+  width: 46vmax;
+  height: 46vmax;
   border-radius: 50%;
-  filter: blur(64px);
   opacity: 0.42;
-  will-change: transform;
 }
 
 .aurora-blob--a {
-  top: -18vmax;
-  left: -14vmax;
-  background: radial-gradient(circle at 50% 50%, var(--el-color-primary) 0%, transparent 68%);
+  top: -14vmax;
+  left: -12vmax;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--el-color-primary) 0%,
+    color-mix(in srgb, var(--el-color-primary) 45%, transparent) 30%,
+    color-mix(in srgb, var(--el-color-primary) 12%, transparent) 55%,
+    transparent 72%
+  );
   animation: auroraDriftA 18s ease-in-out infinite;
 }
 
 .aurora-blob--b {
-  top: 6vmax;
-  right: -20vmax;
+  top: 4vmax;
+  right: -16vmax;
   /* dark-2 在深色模式下是往白混的，比 primary 更亮，用来提一点层次 */
-  background: radial-gradient(circle at 50% 50%, var(--el-color-primary-dark-2) 0%, transparent 70%);
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--el-color-primary-dark-2) 0%,
+    color-mix(in srgb, var(--el-color-primary-dark-2) 45%, transparent) 32%,
+    color-mix(in srgb, var(--el-color-primary-dark-2) 12%, transparent) 58%,
+    transparent 74%
+  );
   animation: auroraDriftB 24s ease-in-out infinite;
 }
 
 .aurora-blob--c {
-  bottom: -24vmax;
-  left: 10vmax;
-  background: radial-gradient(circle at 50% 50%, var(--el-color-primary-light-5) 0%, transparent 72%);
+  bottom: -18vmax;
+  left: 6vmax;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--el-color-primary-light-5) 0%,
+    color-mix(in srgb, var(--el-color-primary-light-5) 45%, transparent) 32%,
+    color-mix(in srgb, var(--el-color-primary-light-5) 12%, transparent) 58%,
+    transparent 74%
+  );
   animation: auroraDriftC 30s ease-in-out infinite;
 }
 
@@ -1031,29 +1021,26 @@ html.dark .aurora-blob {
   }
 }
 
-/* 尊重「减少动态效果」的系统设置：保留渐变光斑，但不漂移 */
 @media (prefers-reduced-motion: reduce) {
   .aurora-blob {
     animation: none;
   }
 }
 
-/* 内容压在环境背景之上 */
 .player-layout {
   position: relative;
   z-index: 1;
 }
 
 @media (max-width: 768px) {
-  /* 手机上少给点模糊半径，省点 GPU */
-  .ambient {
-    filter: blur(44px) saturate(1.5) brightness(1.05);
+  .player-view {
+    padding:
+      max(26px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(30px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
   }
-
-  html.dark .ambient {
-    filter: blur(44px) saturate(1.4) brightness(0.5);
-  }
- }
+}
 
 /*
  * 窄屏：播放器 → 队列，纵向排列；
@@ -1843,7 +1830,11 @@ html.dark .aurora-blob {
 
 @media (max-width: 480px) {
   .player-view {
-    padding: 4px 14px 24px;
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
   }
 
   .disc {
@@ -1898,6 +1889,10 @@ html.dark .aurora-blob {
     max-height: var(--queue-rows, 320px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .player-layout.has-queue .player-main {
+    min-height: 0;
   }
 }
 </style>
