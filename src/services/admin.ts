@@ -477,6 +477,192 @@ export const deleteSystemLogs = async (ids: number[], clearAll = false) => {
   await api.post('/logs/batch-delete', { ids, clearAll });
 };
 
+export interface BtwafLogFile {
+  name: string;
+  size: number;
+  mtime: string;
+}
+
+export interface BtwafLogList {
+  available: boolean;
+  directory: string;
+  files: BtwafLogFile[];
+  error?: string;
+}
+
+export interface BtwafLogEntry {
+  parsed: boolean;
+  time: string;
+  ip: string;
+  method: string;
+  path: string;
+  userAgent: string;
+  attackType: string;
+  reason: string;
+  request: string;
+  label: string;
+  raw?: string;
+}
+
+export interface BtwafLogTail {
+  name: string;
+  size: number;
+  mtime: string;
+  tail: number;
+  truncated: boolean;
+  entries: BtwafLogEntry[];
+}
+
+export type BtwafReportRange = '7d' | '30d' | 'all';
+
+export interface BtwafReportRankItem {
+  name: string;
+  count: number;
+}
+
+export interface BtwafReportTrendItem {
+  date: string;
+  count: number;
+  uniqueIps: number;
+}
+
+export interface BtwafReportIpItem {
+  ip: string;
+  count: number;
+  countryCode: string;
+  countryName: string;
+}
+
+export interface BtwafReportCountryItem {
+  code: string;
+  name: string;
+  count: number;
+}
+
+export interface BtwafReport {
+  available: boolean;
+  error: string;
+  directory: string;
+  range: BtwafReportRange;
+  startDate: string;
+  endDate: string;
+  totalFiles: number;
+  filesInRange: number;
+  scannedFiles: number;
+  bytesRead: number;
+  totalEntries: number;
+  invalidLines: number;
+  uniqueIps: number;
+  uniquePaths: number;
+  uniqueHosts: number;
+  ruleCount: number;
+  typeCount: number;
+  truncated: boolean;
+  generatedAt: string;
+  trend: BtwafReportTrendItem[];
+  typeDistribution: BtwafReportRankItem[];
+  methodDistribution: BtwafReportRankItem[];
+  topIps: BtwafReportIpItem[];
+  topPaths: BtwafReportRankItem[];
+  topHosts: BtwafReportRankItem[];
+  topClients: BtwafReportRankItem[];
+  topCountries: BtwafReportCountryItem[];
+}
+
+export const getBtwafLogList = async () => {
+  const { data } = await api.get('/btwaf-logs');
+  return data as BtwafLogList;
+};
+
+export const getBtwafLogTail = async (name: string, tail = 500) => {
+  const { data } = await api.get(`/btwaf-logs/${encodeURIComponent(name)}`, {
+    params: { tail },
+  });
+  return data as BtwafLogTail;
+};
+
+export const getBtwafLogReport = async (
+  range: BtwafReportRange = '7d',
+  refresh = false
+) => {
+  const { data } = await api.get('/btwaf-logs/report', {
+    params: { range, refresh: refresh ? 1 : undefined },
+  });
+  return data as BtwafReport;
+};
+
+export type SiteStatsRange = 'today' | '7d' | '30d' | 'all';
+
+export interface SiteStatsRankItem {
+  name: string;
+  count: number;
+}
+
+export interface SiteStatsTrendItem {
+  date: string;
+  pv: number;
+  uv: number;
+}
+
+export interface SiteStatsPerformance {
+  lcp: number;
+  inp: number;
+  ttfb: number;
+  cls: number;
+  samples: {
+    lcp: number;
+    inp: number;
+    ttfb: number;
+    cls: number;
+  };
+}
+
+export interface SiteStatsReport {
+  available: boolean;
+  error: string;
+  directory: string;
+  range: SiteStatsRange;
+  host: string;
+  startDate: string;
+  endDate: string;
+  sourceMode: 'live' | 'snapshot' | '';
+  cached: boolean;
+  trendGranularity: 'hour' | 'day';
+  generatedAt: string;
+  lastEventAt: string;
+  pv: number;
+  uv: number;
+  ipCount: number;
+  sessions: number;
+  bounceRate: number;
+  avgDuration: number;
+  hosts: SiteStatsRankItem[];
+  trend: SiteStatsTrendItem[];
+  topPages: SiteStatsRankItem[];
+  topReferrers: SiteStatsRankItem[];
+  topCountries: SiteStatsRankItem[];
+  topProvinces: SiteStatsRankItem[];
+  topBrowsers: SiteStatsRankItem[];
+  topOs: SiteStatsRankItem[];
+  devices: SiteStatsRankItem[];
+  performance: SiteStatsPerformance;
+}
+
+export const getSiteStatsReport = async (
+  range: SiteStatsRange = '7d',
+  host = '',
+  refresh = false
+) => {
+  const { data } = await api.get('/site-stats', {
+    params: {
+      range,
+      host: host || undefined,
+      refresh: refresh ? 1 : undefined,
+    },
+  });
+  return data as SiteStatsReport;
+};
+
 // Changelogs
 import type { Changelog } from './api';
 export const getChangelogs = async () => {

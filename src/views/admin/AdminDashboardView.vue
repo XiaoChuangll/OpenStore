@@ -173,6 +173,8 @@ import {
   Memo,
   Promotion,
   Setting,
+  Lock,
+  TrendCharts,
   Expand,
   Fold,
 } from '@element-plus/icons-vue';
@@ -197,8 +199,10 @@ import {
   const GroupChatsView = defineAsyncComponent(() => import('./GroupChatsView.vue'));
   const FeedbackAdminView = defineAsyncComponent(() => import('./FeedbackAdminView.vue'));
   const VisitorLogsView = defineAsyncComponent(() => import('./VisitorLogsView.vue'));
+  const SiteStatsView = defineAsyncComponent(() => import('./SiteStatsView.vue'));
   const DatabaseAdminView = defineAsyncComponent(() => import('./DatabaseAdminView.vue'));
   const SystemLogsView = defineAsyncComponent(() => import('./SystemLogsView.vue'));
+  const BtwafLogsView = defineAsyncComponent(() => import('./BtwafLogsView.vue'));
   const EnvManagerView = defineAsyncComponent(() => import('./EnvManagerView.vue'));
   const IncidentsAdminView = defineAsyncComponent(() => import('./IncidentsAdminView.vue'));
   const ChangelogsAdminView = defineAsyncComponent(() => import('./ChangelogsAdminView.vue'));
@@ -215,7 +219,9 @@ type PaneKey =
   | 'comments'
   | 'env'
   | 'visitors'
+  | 'site-stats'
   | 'logs'
+  | 'btwaf-logs'
   | 'changelogs'
   | 'site-cards'
   | 'about'
@@ -228,7 +234,7 @@ type PaneKey =
 
 const PANE_KEYS: PaneKey[] = [
   'overview', 'links', 'groups', 'apps', 'announcements', 'articles', 'comments', 'env',
-  'visitors', 'logs', 'changelogs', 'site-cards', 'about', 'incidents', 'music-apis',
+  'visitors', 'site-stats', 'logs', 'btwaf-logs', 'changelogs', 'site-cards', 'about', 'incidents', 'music-apis',
   'feedbacks', 'database', 'seo', 'settings'
 ];
 
@@ -261,8 +267,10 @@ const PANE_COMPONENTS: Record<PaneKey, Component> = {
   'site-cards': SiteCardsAdminView,
   about: AboutManageView,
   visitors: VisitorLogsView,
+  'site-stats': SiteStatsView,
   database: DatabaseAdminView,
   logs: SystemLogsView,
+  'btwaf-logs': BtwafLogsView,
   feedbacks: FeedbackAdminView,
   seo: SeoSubmitView,
   settings: SystemSettingsView
@@ -316,8 +324,10 @@ const SECTIONS: Record<string, { title: string; hint: string }> = {
   groups: { title: '群聊管理', hint: '群聊信息' },
   feedbacks: { title: '用户反馈', hint: '提交记录与限频' },
   visitors: { title: '访客日志', hint: '访问记录与筛选' },
+  'site-stats': { title: '网站统计', hint: 'PV、UV、来源、页面与访问性能' },
   database: { title: '数据管理', hint: '表数据、维护、备份与只读查询' },
   logs: { title: '系统日志', hint: '后台操作记录' },
+  'btwaf-logs': { title: '防护日志', hint: '自动读取服务器 WAF 日志或项目内 btwaf 日志' },
   env: { title: '环境变量', hint: '.env 配置项' },
   incidents: { title: '故障维护', hint: '故障与维护公告' },
   changelogs: { title: '更新日志', hint: '版本更新记录' },
@@ -354,8 +364,10 @@ const MENU_GROUPS: { title: string; items: { key: string; label: string; icon: C
     title: '数据',
     items: [
       { key: 'visitors', label: '访客日志', icon: View },
+      { key: 'site-stats', label: '网站统计', icon: TrendCharts },
       { key: 'database', label: '数据管理', icon: Coin },
       { key: 'logs', label: '系统日志', icon: List },
+      { key: 'btwaf-logs', label: '防护日志', icon: Lock },
     ],
   },
   {

@@ -58,24 +58,11 @@ import * as echarts from 'echarts';
 import { getVisitorInsights, type VisitorInsights } from '../services/admin';
 import { useThemeStore } from '../stores/theme';
 import { visitorChartColors } from '../utils/chart-theme';
-
-/** ISO 代码 → echarts 世界地图里的国家名（未收录的国家仍会出现在右侧排行里） */
-const COUNTRY_NAMES: Record<string, string> = {
-  CN: 'China', HK: 'China', MO: 'China', TW: 'China',
-  US: 'United States', CA: 'Canada', MX: 'Mexico', BR: 'Brazil', AR: 'Argentina', CL: 'Chile', CO: 'Colombia',
-  JP: 'Japan', KR: 'Korea', SG: 'Singapore', MY: 'Malaysia', TH: 'Thailand', VN: 'Vietnam', ID: 'Indonesia',
-  PH: 'Philippines', IN: 'India', PK: 'Pakistan', BD: 'Bangladesh', LK: 'Sri Lanka', NP: 'Nepal',
-  KH: 'Cambodia', MM: 'Myanmar', LA: 'Lao PDR', BN: 'Brunei', MN: 'Mongolia', KZ: 'Kazakhstan',
-  RU: 'Russia', UA: 'Ukraine', BY: 'Belarus', PL: 'Poland', CZ: 'Czech Rep.', HU: 'Hungary', RO: 'Romania',
-  DE: 'Germany', FR: 'France', NL: 'Netherlands', BE: 'Belgium', CH: 'Switzerland', AT: 'Austria',
-  IT: 'Italy', ES: 'Spain', PT: 'Portugal', GR: 'Greece', SE: 'Sweden', NO: 'Norway', DK: 'Denmark',
-  FI: 'Finland', IE: 'Ireland', GB: 'United Kingdom', TR: 'Turkey', IL: 'Israel', SA: 'Saudi Arabia',
-  AE: 'United Arab Emirates', EG: 'Egypt', ZA: 'South Africa', NG: 'Nigeria', KE: 'Kenya',
-  AU: 'Australia', NZ: 'New Zealand', IR: 'Iran', IQ: 'Iraq'
-};
-
-const MAP_GEOJSON_URL = 'https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/json/world.json';
-const CHINA_GEOJSON_URL = 'https://fastly.jsdelivr.net/npm/echarts@4.9.0/map/json/china.json';
+import {
+  CHINA_MAP_GEOJSON_URL as CHINA_GEOJSON_URL,
+  WORLD_COUNTRY_NAMES as COUNTRY_NAMES,
+  WORLD_MAP_GEOJSON_URL as MAP_GEOJSON_URL,
+} from '../utils/world-map';
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 const mapRef = ref<HTMLElement | null>(null);

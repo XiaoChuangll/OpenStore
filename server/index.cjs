@@ -685,6 +685,8 @@ const mountRouter = (name, router) => {
 };
 
 mountRouter('admin-ops', require('./routes/admin-ops.cjs')({ collectPerfCheckRoutes })); // 数据新鲜度 / 全接口体检 / 调用拓扑 / 访客洞察 / 重放 / 应用总览 / 屏蔽应用
+mountRouter('btwaf-logs', require('./routes/btwaf-logs.cjs')); // 服务器或项目内 btwaf 日志读取（只读）
+mountRouter('site-stats', require('./routes/site-stats.cjs')); // bt_site_total 网站访问统计（只读）
 mountRouter('proxy', require('./routes/proxy.cjs'));          // 上游代理：/api/v0 透传、/api/proxy-request、/api/music-proxy
 mountRouter('media', require('./routes/media.cjs'));          // 应用截图同源代理、文件上传、上传目录
 mountRouter('monitors', require('./routes/monitors.cjs'));    // UptimeRobot 监控状态

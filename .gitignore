@@ -27,6 +27,9 @@ logs
 *.log
 npm-debug.log*
 
+# Imported bt_site_total runtime data (contains private keys and databases)
+bt_site_total/
+
 # Editor directories and files
 .idea
 .vscode
