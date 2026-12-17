@@ -22,7 +22,7 @@
       <!-- 宽卡片：接口健康 Top 占内容区左侧一栏 -->
       <aside v-if="hasData" class="health-panel">
         <div class="health-head">
-          <span>接口健康 Top {{ healthRows.length }}</span>
+          <span>接口健康 Top 10</span>
           <span class="health-hint">错误 / 慢请求 / 耗时</span>
         </div>
         <ul class="health-list">
@@ -58,7 +58,7 @@
         <!-- 窄卡片下点按钮后，接口健康直接在内容区替换掉拓扑图 -->
         <div v-if="hasData" class="health-view">
           <div class="health-head">
-            <span>接口健康 Top {{ healthRows.length }}</span>
+            <span>接口健康 Top 10</span>
             <span class="health-hint">错误 / 慢请求 / 耗时</span>
           </div>
           <ul class="health-list health-list--roomy">
@@ -334,6 +334,10 @@ onBeforeUnmount(() => {
     border-right: 1px solid var(--el-border-color-lighter);
   }
 
+  .health-panel .health-list {
+    margin-bottom: 22px;
+  }
+
   .health-trigger {
     display: none;
   }
@@ -369,7 +373,7 @@ onBeforeUnmount(() => {
 }
 
 .health-list {
-  margin: 0;
+  margin: auto 0 0;
   padding: 0;
   list-style: none;
   display: flex;

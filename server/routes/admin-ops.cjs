@@ -269,7 +269,7 @@ module.exports = ({ collectPerfCheckRoutes }) => {
       byPath.set(key, item);
     });
 
-    // 上游代理类请求单独聚合，避免被 Top8 截断后"上游节点无数据"
+    // 上游代理类请求单独聚合，避免被接口列表截断后"上游节点无数据"
     const isUpstreamPath = (path) => UPSTREAM_PROXY_PREFIXES.some((prefix) => path.startsWith(prefix));
     const upstreamProxyItems = [...byPath.values()].filter((item) => isUpstreamPath(item.path));
     const upstreamProxy = upstreamProxyItems.length
@@ -293,7 +293,7 @@ module.exports = ({ collectPerfCheckRoutes }) => {
     const apiNodes = [...byPath.values()]
       .filter((item) => !isUpstreamPath(item.path))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 8)
+      .slice(0, 10)
       .map((item) => ({
         id: `api:${item.path}`,
         name: item.path,
