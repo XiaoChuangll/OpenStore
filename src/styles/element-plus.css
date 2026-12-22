@@ -271,8 +271,14 @@ html .el-card__header h3 {
 }
 
 html .el-dialog {
-  border-radius: 16px;
-  padding: 4px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 18px;
+  background: var(--el-bg-color-overlay);
+  box-shadow:
+    0 28px 80px -28px rgba(0, 0, 0, 0.52),
+    0 12px 32px -18px rgba(0, 0, 0, 0.26);
 }
 
 /*
@@ -284,18 +290,36 @@ html .el-dialog:not(.is-fullscreen) {
 }
 
 html .el-dialog__header {
-  padding: 18px 20px 12px;
-  margin-right: 0;
+  padding: 18px 48px 14px 22px;
+  margin: 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  background: var(--el-bg-color-overlay);
+}
+
+html .el-dialog__headerbtn {
+  top: 13px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  transition: background-color 0.16s ease;
+}
+
+html .el-dialog__headerbtn:hover {
+  background: var(--el-fill-color);
 }
 
 html .el-dialog__title {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 html .el-dialog__body {
-  padding: 8px 20px 4px;
+  padding: 18px 22px;
+  background: var(--el-bg-color-overlay);
 }
 
 /* 非全屏弹窗内容区滚动 */
@@ -305,7 +329,19 @@ html .el-dialog:not(.is-fullscreen) .el-dialog__body {
 }
 
 html .el-dialog__footer {
-  padding: 12px 20px 18px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-extra-light);
+}
+
+html .el-dialog__footer .el-button + .el-button {
+  margin-left: 8px;
+}
+
+html .el-dialog.is-fullscreen {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* 全屏弹窗覆盖 Safari 视口并保留内部滚动 */

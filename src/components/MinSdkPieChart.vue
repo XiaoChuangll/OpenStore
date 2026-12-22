@@ -2,7 +2,7 @@
   <el-card class="chart-card" shadow="hover" :body-style="{ padding: 0 }">
     <template #header>
       <div class="card-header" @click="toggleCollapse">
-        <span class="card-title">最小SDK分布</span>
+        <span class="card-title">最小SDK</span>
         <div class="header-side">
           <MaintenanceTag />
           <span v-if="topName" class="chip">最多 {{ topName }}</span>
@@ -241,12 +241,12 @@ onUnmounted(() => {
 
 .card-header {
   /* 三张卡片头部等高：标题换行与否都不影响下方图表对齐 */
-  min-height: 52px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 9px 16px;
   cursor: pointer;
 }
 

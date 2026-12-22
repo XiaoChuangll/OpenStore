@@ -10,6 +10,12 @@
             <AppDetailCard :item="item" :is-detail="isDetail" />
           </el-col>
         </el-row>
+        <AppScreenshotGallery
+          v-if="isDetail && items.length"
+          class="app-card-screenshots"
+          :source="items[0]"
+          :app-name="items[0]?.name"
+        />
         <el-empty v-if="!loading && items.length === 0" description="暂无应用数据" />
       </template>
     </el-skeleton>
@@ -25,6 +31,7 @@ import { getAppDetail } from '../services/next-api';
 import { useLayoutStore } from '../stores/layout';
 import { goBackOrHome } from '../utils/route-scroll';
 import AppDetailCard from '../components/AppDetailCard.vue';
+import AppScreenshotGallery from '../components/AppScreenshotGallery.vue';
 
 defineOptions({
   name: 'AppCardView'
@@ -119,6 +126,11 @@ onUnmounted(() => {
 }
 .detail-row {
   justify-content: center;
+}
+
+.app-card-screenshots {
+  max-width: 800px;
+  margin: 20px auto 0;
 }
 
 .app-card-bg {

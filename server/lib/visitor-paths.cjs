@@ -36,7 +36,7 @@ const PAGE_LABELS = {
   '/rank/growth': '飙升榜',
   '/rank/rising': '新星榜',
   '/rank/history': '下载量',
-  '/rank/daily-kings': '每日下载王',
+  '/rank/daily-kings': '下载王',
   '/rank/non-huawei': '第三方',
   '/rank/category': '分类榜',
   '/rank/developers': '开发者榜',

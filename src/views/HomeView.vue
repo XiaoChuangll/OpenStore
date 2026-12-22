@@ -196,6 +196,7 @@
         :rank-variant="card.rankVariant"
         :rank-order="card.rankOrder"
         :active="card.key === 'topic-spotlight' ? homeTab === 'home' : undefined"
+        v-bind="sectionExtraProps(card)"
       />
     </section>
 
@@ -234,6 +235,7 @@ import TopicSpotlight from '../components/TopicSpotlight.vue';
 import RankOverview from '../components/RankOverview.vue';
 import ChartDistributionRow from '../components/ChartDistributionRow.vue';
 import AppListSection from '../components/AppListSection.vue';
+import QuickEntriesCard from '../components/QuickEntriesCard.vue';
 import {
   getPublicAnnouncements,
   getPublicApps,
@@ -247,7 +249,12 @@ import {
   type SiteCard,
 } from '../services/admin';
 import { getAppIconUrl } from '../utils/app-info';
-import { contentVersion } from '../services/content-refresh';
+import { normalizeQuickEntries, type QuickEntry } from '../utils/quick-entries';
+import {
+  contentEventPayload,
+  contentEventType,
+  contentVersion,
+} from '../services/content-refresh';
 import { usePageActive } from '../utils/page-active';
 
 const router = useRouter();
@@ -280,16 +287,29 @@ const siteCards = ref<SiteCard[]>([]);
 const HOME_SECTIONS: Record<string, Component> = {
   'system-status': SystemStatusCard,
   overview: OverviewCard,
+  quick_entries: QuickEntriesCard,
   'topic-spotlight': TopicSpotlight,
   'rank-overview': RankOverview,
   'chart-distribution': ChartDistributionRow,
   'app-list': AppListSection,
 };
-const HOME_CARD_FALLBACK = ['system-status', 'overview', 'topic-spotlight', 'rank-overview', 'chart-distribution', 'app-list'];
-type HomeCardConfig = { key: string; rankVariant: 'classic' | 'stacked' | 'both'; rankOrder: 'stacked' | 'classic' };
+const HOME_CARD_FALLBACK = ['system-status', 'overview', 'quick_entries', 'topic-spotlight', 'rank-overview', 'chart-distribution', 'app-list'];
+type HomeCardConfig = {
+  key: string;
+  title?: string;
+  entries?: QuickEntry[];
+  rankVariant: 'classic' | 'stacked' | 'both';
+  rankOrder: 'stacked' | 'classic';
+};
 
 const fallbackHomeCards = (): HomeCardConfig[] =>
-  HOME_CARD_FALLBACK.map((key) => ({ key, rankVariant: 'classic' as const, rankOrder: 'stacked' as const }));
+  HOME_CARD_FALLBACK.map((key) => ({
+    key,
+    title: key === 'quick_entries' ? '快捷入口' : undefined,
+    entries: key === 'quick_entries' ? normalizeQuickEntries(null) : undefined,
+    rankVariant: 'classic' as const,
+    rankOrder: 'stacked' as const,
+  }));
 
 /*
  * 上次拿到的板块配置，只作兜底（配置接口失败时）。
@@ -305,7 +325,14 @@ const readCachedHomeCards = (): HomeCardConfig[] => {
     if (!Array.isArray(parsed)) return fallbackHomeCards();
     // 过滤掉已经不认得的 key（版本升级删掉板块后残留的）
     const valid = parsed.filter((item) => item && typeof item.key === 'string' && HOME_SECTIONS[item.key]);
-    return valid.length ? (valid as HomeCardConfig[]) : fallbackHomeCards();
+    if (!valid.length) return fallbackHomeCards();
+    return valid.map((item: any) => ({
+      ...item,
+      entries:
+        item.key === 'quick_entries'
+          ? normalizeQuickEntries(item.entries)
+          : undefined,
+    }));
   } catch {
     return fallbackHomeCards();
   }
@@ -324,10 +351,19 @@ const homeCardsReady = ref(false);
 /** 首屏渲染用的板块列表：配置没就绪就是空的 */
 const visibleHomeCards = computed(() => (homeCardsReady.value ? homeCards.value : []));
 
+const sectionExtraProps = (card: HomeCardConfig) => {
+  if (card.key !== 'quick_entries') return {};
+  return {
+    title: card.title || '快捷入口',
+    entries: card.entries || normalizeQuickEntries(null),
+  };
+};
+
 /** 右侧快速导航：跟着首页卡片的顺序生成 */
 const ANCHOR_LABELS: Record<string, string> = {
   'system-status': '系统状态',
   overview: '市场概览',
+  quick_entries: '快捷入口',
   'topic-spotlight': '专题推荐',
   'rank-overview': '榜单图表',
   'chart-distribution': '数据分布',
@@ -408,24 +444,30 @@ const homeCards = ref<HomeCardConfig[]>([]);
 const SITE_CONFIG_REFRESH_MS = 60_000;
 let homeCardsFetchedAt = 0;
 let homeCardsLoaded = false;
+let homeCardsRequest: Promise<void> | null = null;
 
-const loadHomeCards = async (force = false) => {
-  if (!force && homeCardsLoaded && Date.now() - homeCardsFetchedAt < SITE_CONFIG_REFRESH_MS) return;
-  try {
-    const cards = await getPublicSiteCards('home');
-    // 接口成功但一张都没启用，说明后台确实全关了，这里保持空列表
-    homeCards.value = cards
-      .filter((card) => HOME_SECTIONS[card.key])
-      .map((card) => ({ key: card.key, rankVariant: rankVariantOf(card), rankOrder: rankOrderOf(card) }));
-    cacheHomeCards(homeCards.value);
-  } catch {
-    // 拉不到配置才退回缓存，否则可能渲染出已关闭的卡片
-    homeCards.value = readCachedHomeCards();
-  } finally {
-    homeCardsLoaded = true;
-    homeCardsFetchedAt = Date.now();
-    homeCardsReady.value = true;
+const loadHomeCards = (force = false): Promise<void> => {
+  if (!force && homeCardsLoaded && Date.now() - homeCardsFetchedAt < SITE_CONFIG_REFRESH_MS) {
+    return Promise.resolve();
   }
+  if (homeCardsRequest) return homeCardsRequest;
+  homeCardsRequest = (async () => {
+    try {
+      const cards = await getPublicSiteCards('home');
+      // 接口成功但一张都没启用，说明后台确实全关了，这里保持空列表
+      homeCards.value = toHomeCardConfigs(cards);
+      cacheHomeCards(homeCards.value);
+    } catch {
+      // 拉不到配置才退回缓存，否则可能渲染出已关闭的卡片
+      homeCards.value = readCachedHomeCards();
+    } finally {
+      homeCardsLoaded = true;
+      homeCardsFetchedAt = Date.now();
+      homeCardsReady.value = true;
+      homeCardsRequest = null;
+    }
+  })();
+  return homeCardsRequest;
 };
 const friendLinks = ref<FriendLink[]>([]);
 const groupChats = ref<GroupChat[]>([]);
@@ -474,6 +516,22 @@ const rankOrderOf = (card: SiteCard): 'stacked' | 'classic' => {
   return 'stacked';
 };
 
+const toHomeCardConfigs = (cards: SiteCard[]): HomeCardConfig[] =>
+  cards
+    .filter((card) => HOME_SECTIONS[card.key])
+    .map((card) => {
+      return {
+        key: card.key,
+        title: card.title || '',
+        entries:
+          card.key === 'quick_entries'
+            ? normalizeQuickEntries(card.style)
+            : undefined,
+        rankVariant: rankVariantOf(card),
+        rankOrder: rankOrderOf(card),
+      };
+    });
+
 const faviconUrl = (rawUrl: string) => {
   try {
     const u = new URL(rawUrl);
@@ -506,77 +564,132 @@ const goMusic = async (view: 'home' | 'radar' | 'recommend' | 'rank' = 'home') =
 
 let siteCardsFetchedAt = 0;
 let siteCardsLoaded = false;
+let siteCardsRequest: Promise<void> | null = null;
 /** 上次已经拉过内容的卡片组合，用来判断要不要重新请求那批内容接口 */
 let loadedContentKeys = '';
+let pendingSystemContentSync = false;
 
-const loadSiteCards = async (force = false) => {
-  if (!force && siteCardsLoaded && Date.now() - siteCardsFetchedAt < SITE_CONFIG_REFRESH_MS) return;
-  try {
-    // 「推荐」页签的信息卡片（公告 / 音乐 / 应用 / 链接 / 群聊）
-    siteCards.value = await getPublicSiteCards('system');
-  } catch {
-    siteCards.value = [];
+const SYSTEM_CONTENT_KEYS = ['friend_links', 'group_chats', 'announcements', 'apps'] as const;
+type SystemContentKey = (typeof SYSTEM_CONTENT_KEYS)[number];
+
+const isSystemContentKey = (key: string): key is SystemContentKey =>
+  (SYSTEM_CONTENT_KEYS as readonly string[]).includes(key);
+
+const SYSTEM_CONTENT_LOADERS: Record<SystemContentKey, () => Promise<void>> = {
+  friend_links: () =>
+    getPublicFriendLinks()
+      .then((items) => {
+        friendLinks.value = items;
+      })
+      .catch(() => {
+        friendLinks.value = [];
+      }),
+  group_chats: () =>
+    getPublicGroupChats()
+      .then((items) => {
+        groupChats.value = items;
+      })
+      .catch(() => {
+        groupChats.value = [];
+      }),
+  announcements: () =>
+    getPublicAnnouncements()
+      .then((items) => {
+        announcements.value = items;
+      })
+      .catch(() => {
+        announcements.value = [];
+      }),
+  apps: () =>
+    getPublicApps()
+      .then((items) => {
+        publicApps.value = items;
+      })
+      .catch(() => {
+        publicApps.value = [];
+      }),
+};
+
+const loadSystemContent = async (keys: Iterable<SystemContentKey>) => {
+  const unique = [...new Set(keys)];
+  await Promise.all(unique.map((key) => SYSTEM_CONTENT_LOADERS[key]()));
+};
+
+const enabledSystemContentKeys = (cards: SiteCard[]): SystemContentKey[] => {
+  const keys = new Set<SystemContentKey>();
+  for (const card of cards) {
+    if (isSystemContentKey(card.key)) keys.add(card.key);
+  }
+  return [...keys].sort();
+};
+
+const syncEnabledSystemContent = async () => {
+  const keys = enabledSystemContentKeys(siteCards.value);
+  const loaded = new Set(loadedContentKeys.split('|').filter(Boolean));
+  const missing = keys.filter((key) => !loaded.has(key));
+  loadedContentKeys = keys.join('|');
+  if (missing.length) await loadSystemContent(missing);
+};
+
+const pendingContentKeys = new Set<SystemContentKey>();
+
+const flushPendingContent = async () => {
+  if (!pendingContentKeys.size) return;
+  const requested = [...pendingContentKeys];
+  pendingContentKeys.clear();
+  const enabled = new Set(enabledSystemContentKeys(siteCards.value));
+  const active = requested.filter((key) => enabled.has(key));
+  if (active.length) await loadSystemContent(active);
+};
+
+const loadSiteCards = (force = false): Promise<void> => {
+  if (!force && siteCardsLoaded && Date.now() - siteCardsFetchedAt < SITE_CONFIG_REFRESH_MS) {
+    return Promise.resolve();
+  }
+  if (siteCardsRequest) return siteCardsRequest;
+  siteCardsRequest = (async () => {
+    try {
+      // 「推荐」页签的信息卡片（公告 / 音乐 / 应用 / 链接 / 群聊）
+      siteCards.value = await getPublicSiteCards('system');
+    } catch {
+      siteCardsLoaded = true;
+      siteCardsFetchedAt = Date.now();
+      return;
+    }
+
     siteCardsLoaded = true;
     siteCardsFetchedAt = Date.now();
-    return;
-  }
+    await syncEnabledSystemContent();
+  })().finally(() => {
+    siteCardsRequest = null;
+  });
+  return siteCardsRequest;
+};
 
-  const enabledKeys = new Set(siteCards.value.map((c) => c.key));
-  const contentKeys = [...enabledKeys].filter((key) => ['friend_links', 'group_chats', 'announcements', 'apps'].includes(key)).sort().join('|');
+const CONTENT_EVENT_CARD_KEY: Partial<Record<string, SystemContentKey>> = {
+  'announcements:update': 'announcements',
+  'links:update': 'friend_links',
+  'groups:update': 'group_chats',
+  'apps:update': 'apps',
+};
+
+const applySiteCardRows = (rows: SiteCard[]) => {
+  const enabled = rows.filter((card) => Number(card.enabled) === 1);
+  homeCards.value = toHomeCardConfigs(enabled.filter((card) => card.page === 'home'));
+  cacheHomeCards(homeCards.value);
+  homeCardsLoaded = true;
+  homeCardsFetchedAt = Date.now();
+  homeCardsReady.value = true;
+
+  siteCards.value = enabled.filter((card) => card.page === 'system');
   siteCardsLoaded = true;
   siteCardsFetchedAt = Date.now();
-
-  // 卡片组合没变（只是切了个路由回来），内容就沿用上次的，不再重复请求
-  if (contentKeys === loadedContentKeys) return;
-  loadedContentKeys = contentKeys;
-
-  const tasks: Array<Promise<void>> = [];
-  if (enabledKeys.has('friend_links')) {
-    tasks.push(
-      getPublicFriendLinks()
-        .then((items) => {
-          friendLinks.value = items;
-        })
-        .catch(() => {
-          friendLinks.value = [];
-        })
-    );
+  if (pageActive.value) {
+    pendingSystemContentSync = false;
+    void syncEnabledSystemContent();
+  } else {
+    pendingSystemContentSync = true;
   }
-  if (enabledKeys.has('group_chats')) {
-    tasks.push(
-      getPublicGroupChats()
-        .then((items) => {
-          groupChats.value = items;
-        })
-        .catch(() => {
-          groupChats.value = [];
-        })
-    );
-  }
-  if (enabledKeys.has('announcements')) {
-    tasks.push(
-      getPublicAnnouncements()
-        .then((items) => {
-          announcements.value = items;
-        })
-        .catch(() => {
-          announcements.value = [];
-        })
-    );
-  }
-  if (enabledKeys.has('apps')) {
-    tasks.push(
-      getPublicApps()
-        .then((items) => {
-          publicApps.value = items;
-        })
-        .catch(() => {
-          publicApps.value = [];
-        })
-    );
-  }
-
-  await Promise.all(tasks);
 };
 
 let observer: IntersectionObserver | null = null;
@@ -603,12 +716,15 @@ onMounted(() => {
   }
 });
 
-onActivated(() => {
+onActivated(async () => {
   // Ensure header toggle only appears when HomeView is active
   isActiveHome.value = true;
-  // 从后台改完卡片顺序回来时，重新取一次配置
-  loadSiteCards();
-  loadHomeCards();
+  await Promise.all([loadSiteCards(), loadHomeCards()]);
+  if (pendingSystemContentSync) {
+    pendingSystemContentSync = false;
+    await syncEnabledSystemContent();
+  }
+  await flushPendingContent();
   if (!observer && toolbarRef.value) {
     observer = new IntersectionObserver(
       ([entry]) => {
@@ -624,16 +740,27 @@ onActivated(() => {
   }
 });
 
-// 后台保存内容 → WS 广播让 contentVersion +1：作废本地节流并重新取数
+// 后台保存后只刷新受影响的配置或内容，不再清空整个页面的数据
 watch(contentVersion, () => {
-  siteCardsFetchedAt = 0;
-  homeCardsFetchedAt = 0;
-  // 卡片组合可能变了（比如刚开启「公告」卡片），清掉比对记录强制重拉那份内容
-  loadedContentKeys = '';
-  // 不在首页时先不请求：节流已经作废，切回来 onActivated 那两次取数会真的打出去
-  if (!pageActive.value) return;
-  loadSiteCards(true);
-  loadHomeCards(true);
+  if (contentEventType.value === 'site_cards:update') {
+    const rows = Array.isArray(contentEventPayload.value)
+      ? (contentEventPayload.value as SiteCard[])
+      : null;
+    if (rows) {
+      applySiteCardRows(rows);
+      return;
+    }
+    homeCardsFetchedAt = 0;
+    siteCardsFetchedAt = 0;
+    if (!pageActive.value) return;
+    void Promise.all([loadSiteCards(true), loadHomeCards(true)]);
+    return;
+  }
+
+  const key = CONTENT_EVENT_CARD_KEY[contentEventType.value];
+  if (!key) return;
+  pendingContentKeys.add(key);
+  if (pageActive.value) void flushPendingContent();
 });
 
 onDeactivated(() => {
@@ -1000,6 +1127,7 @@ onUnmounted(() => {
     width: 100%;
     flex-basis: 100%;
   }
+
 }
 
 .music-card-wrapper {

@@ -62,6 +62,8 @@
         </div>
       </div>
 
+      <AppScreenshotGallery :source="appDetail" :app-name="appDetail.name" />
+
       <div class="metrics-grid">
         <div class="detail-card metric-card">
           <div class="metric-title">版本信息</div>
@@ -116,6 +118,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowDown, Clock, Picture } from '@element-plus/icons-vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
+import AppScreenshotGallery from '../components/AppScreenshotGallery.vue';
 import { hmApi } from '../services/hm-api';
 import { useLayoutStore } from '../stores/layout';
 import { useActiveScope } from '../utils/page-active';

@@ -67,7 +67,7 @@
         <template #header>
           <div class="card-header">
             <div class="header-left">
-              <span class="card-title">每日下载王</span>
+              <span class="card-title">下载王</span>
               <MaintenanceTag />
               <span class="card-hint">共 {{ records.length }} 天记录 · 当前展示 {{ filteredRecords.length }} 天</span>
             </div>
@@ -104,7 +104,7 @@
                 type="button"
                 class="king-day-card"
                 :class="{ 'is-latest': item.report_date === latestRecord?.report_date }"
-                :title="`${item.report_date} · ${item.app_name} · 当日新增 ${formatCount(item.daily_increment)}`"
+                :title="`${item.report_date} · ${item.app_name} · ${item.pkg_name} · +${formatCount(item.daily_increment)}`"
                 @click="openApp(item)"
               >
                 <div class="day-card-top">
@@ -126,14 +126,28 @@
                     />
                   </span>
                   <span class="day-app-copy">
-                    <strong>{{ item.app_name }}</strong>
-                    <span>{{ item.pkg_name }}</span>
+                    <strong
+                      :title="item.app_name"
+                      :class="{
+                        'is-long': appNameLength(item.app_name) > 9,
+                        'is-very-long': appNameLength(item.app_name) > 13,
+                      }"
+                    >
+                      {{ item.app_name }}
+                    </strong>
                   </span>
                 </div>
 
                 <div class="day-download">
-                  <strong>+{{ formatCount(item.daily_increment) }}</strong>
-                  <span>当日新增</span>
+                  <strong :aria-label="`+${formatCount(item.daily_increment)}`">
+                    +{{ formatCountParts(item.daily_increment).number
+                    }}<span
+                      v-if="formatCountParts(item.daily_increment).unit"
+                      class="download-unit"
+                    >
+                      {{ formatCountParts(item.daily_increment).unit }}
+                    </span>
+                  </strong>
                 </div>
               </button>
             </div>
@@ -225,14 +239,20 @@ const weekdayOf = (date: string) => {
   return Number.isNaN(value.getTime()) ? '' : `周${'日一二三四五六'[value.getDay()]}`;
 };
 
-const formatCount = (value: number) => {
+const formatCountParts = (value: number) => {
   const n = Number(value) || 0;
-  if (n >= 1e8) return `${(n / 1e8).toFixed(1)}亿`;
-  if (n >= 1e4) return `${(n / 1e4).toFixed(1)}万`;
-  return n.toLocaleString('zh-CN');
+  if (n >= 1e8) return { number: (n / 1e8).toFixed(1), unit: '亿' };
+  if (n >= 1e4) return { number: (n / 1e4).toFixed(1), unit: '万' };
+  return { number: n.toLocaleString('zh-CN'), unit: '' };
+};
+
+const formatCount = (value: number) => {
+  const parts = formatCountParts(value);
+  return `${parts.number}${parts.unit}`;
 };
 
 const initialOf = (name: string) => String(name || '?').trim().charAt(0) || '?';
+const appNameLength = (name: string) => Array.from(String(name || '')).length;
 
 const hideBrokenImage = (event: Event) => {
   const img = event.currentTarget as HTMLImageElement | null;
@@ -250,7 +270,7 @@ const fetchData = async () => {
   } catch (error) {
     console.error('Failed to fetch daily download kings:', error);
     records.value = [];
-    ElMessage.error('每日下载王加载失败');
+    ElMessage.error('下载王加载失败');
   } finally {
     loading.value = false;
   }
@@ -262,12 +282,12 @@ const openApp = (item: DailyDownloadKing) => {
 };
 
 onMounted(() => {
-  layoutStore.setPageInfo('每日下载王', true, goHome);
+  layoutStore.setPageInfo('下载王', true, goHome);
   void fetchData();
 });
 
 onActivated(() => {
-  layoutStore.setPageInfo('每日下载王', true, goHome);
+  layoutStore.setPageInfo('下载王', true, goHome);
 });
 
 onUnmounted(() => layoutStore.reset());
@@ -468,32 +488,37 @@ onUnmounted(() => layoutStore.reset());
 
 .day-app-copy {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
   min-width: 0;
 }
 
-.day-app-copy strong,
-.day-app-copy span {
+.day-app-copy strong {
+  display: block;
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.day-app-copy strong {
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.38;
   color: var(--el-text-color-primary);
 }
 
-.day-app-copy span {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10px;
-  color: var(--el-text-color-placeholder);
+.day-app-copy strong.is-long {
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+
+.day-app-copy strong.is-very-long {
+  font-size: 11px;
+  letter-spacing: -0.02em;
 }
 
 .day-download {
   align-items: baseline;
+  justify-content: flex-end;
   gap: 6px;
   margin-top: auto;
   padding-top: 9px;
@@ -511,9 +536,14 @@ onUnmounted(() => layoutStore.reset());
   color: var(--el-color-primary);
 }
 
-.day-download span {
-  font-size: 10px;
+.download-unit {
+  display: inline-block;
+  margin-left: 1px;
   color: var(--el-text-color-placeholder);
+  font-size: 0.65em;
+  font-weight: 500;
+  line-height: 1;
+  transform: translateY(-0.55em);
 }
 
 .king-skeleton-grid {
@@ -620,35 +650,107 @@ onUnmounted(() => layoutStore.reset());
   }
 
   .king-day-card {
-    gap: 9px;
+    display: grid;
+    grid-template-areas:
+      'top top'
+      'icon download'
+      'name name';
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 9px 10px;
+    align-items: center;
     padding: 11px;
     border-radius: 12px;
+  }
+
+  .day-card-top {
+    grid-area: top;
   }
 
   .day-date strong {
     font-size: 19px;
   }
 
+  .day-app {
+    display: contents;
+  }
+
   .king-icon {
-    width: 36px;
-    height: 36px;
+    grid-area: icon;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
   }
 
-  .day-app {
-    gap: 7px;
+  .day-app-copy {
+    grid-area: name;
+    width: 100%;
+    align-items: flex-start;
   }
 
   .day-app-copy strong {
-    font-size: 12px;
+    width: 100%;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .day-app-copy strong.is-long {
+    font-size: 11.5px;
+  }
+
+  .day-app-copy strong.is-very-long {
+    font-size: 10.5px;
+  }
+
+  .king-sk-app {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .day-download {
-    padding-top: 8px;
+    grid-area: download;
+    justify-self: end;
+    justify-content: flex-end;
+    margin-top: 0;
+    padding: 0;
+    border-top: 0;
+    text-align: right;
   }
 
   .day-download strong {
     font-size: 14px;
+  }
+
+  .king-skeleton-card {
+    display: grid;
+    grid-template-areas:
+      'date date'
+      'icon value'
+      'copy copy';
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+
+  .king-sk-date {
+    grid-area: date;
+  }
+
+  .king-sk-app {
+    display: contents;
+  }
+
+  .king-sk-icon {
+    grid-area: icon;
+  }
+
+  .king-sk-copy {
+    grid-area: copy;
+  }
+
+  .king-sk-value {
+    grid-area: value;
+    justify-self: start;
+    margin-top: 0;
   }
 
   .card-header {
@@ -659,4 +761,5 @@ onUnmounted(() => layoutStore.reset());
     width: 100%;
   }
 }
+
 </style>

@@ -9,6 +9,25 @@ module.exports = [
   // 首页 · 首页页签
   { page: 'home', key: 'system-status', title: '系统状态监控', sort_order: 10 },
   { page: 'home', key: 'overview', title: '市场概览', sort_order: 20 },
+  {
+    page: 'home',
+    key: 'quick_entries',
+    title: '快捷入口',
+    sort_order: 25,
+    style: {
+      accent: 'bg-blue',
+      entries: [
+        { title: '应用库', description: '浏览和搜索全部鸿蒙应用', url: '/apps', icon: 'grid' },
+        { title: '手表专区', description: '手表截图、版本与权限', url: '/watch-apps', icon: 'watch' },
+        { title: '今日上新', description: '最新上架与版本更新', url: '/updates', icon: 'updates' },
+        { title: '下载王', description: '每天新增下载冠军', url: '/rank/daily-kings', icon: 'daily' },
+        { title: '邀测专区', description: '尝鲜测试与邀请码入口', url: '/invite-test', icon: 'invite' },
+        { title: '精选专题', description: '按主题发现优质应用', url: '/topics', icon: 'topics' },
+        { title: '排行榜单', description: '总榜、评分榜与口碑榜', url: '/rank/total', icon: 'rank' },
+        { title: '关于我们', description: '项目介绍、技术栈与反馈', url: '/about', icon: 'about' },
+      ],
+    },
+  },
   { page: 'home', key: 'topic-spotlight', title: '精选专题', sort_order: 30 },
   { page: 'home', key: 'rank-overview', title: '榜单排行', sort_order: 40 },
   { page: 'home', key: 'chart-distribution', title: '评分与 SDK 分布', sort_order: 50 },

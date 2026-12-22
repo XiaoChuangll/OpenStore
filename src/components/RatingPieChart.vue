@@ -2,7 +2,7 @@
   <el-card class="chart-card" shadow="hover" :body-style="{ padding: 0 }">
     <template #header>
       <div class="card-header" @click="toggleCollapse">
-        <span class="card-title">总应用评分分布</span>
+        <span class="card-title">应用评分</span>
         <div class="header-side">
           <MaintenanceTag />
           <span v-if="average" class="chip">均分 {{ average }}</span>
@@ -135,8 +135,14 @@ const setActive = (index: number) => {
   activeIndex.value = index;
   if (!chartInstance) return;
   chartInstance.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+  chartInstance.dispatchAction({ type: 'downplay', seriesIndex: 1 });
   if (index >= 0) {
-    chartInstance.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: index });
+    const row = rows.value[index];
+    if (row?.star === 1) {
+      chartInstance.dispatchAction({ type: 'highlight', seriesIndex: 1, dataIndex: 0 });
+    } else {
+      chartInstance.dispatchAction({ type: 'highlight', seriesIndex: 0, dataIndex: index });
+    }
   }
 };
 
@@ -148,6 +154,19 @@ const initChart = async (data: any) => {
   }));
   const sum = counts.reduce((acc, item) => acc + item.count, 0);
   const maxCount = Math.max(...counts.map((item) => item.count), 1);
+  const oneStarCount = counts.find((item) => item.star === 1)?.count || 0;
+  const summaryRows = [
+    {
+      name: '一星',
+      value: oneStarCount,
+      color: STAR_COLORS[1]
+    },
+    {
+      name: '其他',
+      value: Math.max(0, sum - oneStarCount),
+      color: '#60a5fa'
+    }
+  ];
 
   total.value = sum;
   average.value = sum
@@ -190,14 +209,17 @@ const initChart = async (data: any) => {
       textStyle: { color: '#e8ebf0', fontSize: 12.5 },
       extraCssText:
         'border-radius: 10px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65); backdrop-filter: blur(6px);',
-      formatter: (params: any) =>
-        `${params.name}<br/>${Number(params.value).toLocaleString()} 条 · ${params.percent}%`
+      formatter: (params: any) => {
+        const value = Number(params.value) || 0;
+        const percent = sum ? formatPercent((value / sum) * 100) : '0%';
+        return `${params.name}<br/>${value.toLocaleString()} 条 · ${percent}`;
+      }
     },
     series: [
       {
         name: '评分分布',
         type: 'pie',
-        radius: ['64%', '88%'],
+        radius: ['77%', '90%'],
         center: ['50%', '50%'],
         avoidLabelOverlap: true,
         itemStyle: {
@@ -212,17 +234,48 @@ const initChart = async (data: any) => {
           scaleSize: 6,
           itemStyle: { shadowBlur: 14, shadowColor: 'rgba(15, 23, 42, 0.35)' }
         },
-        data: rows.value.map((row) => ({
-          value: row.count,
-          name: `${row.star} 星`,
-          itemStyle: { color: row.color }
+        data: rows.value
+          .filter((row) => row.star !== 1)
+          .map((row) => ({
+            value: row.count,
+            name: `${row.star} 星`,
+            itemStyle: { color: row.color }
+          }))
+      },
+      {
+        name: '评分概览',
+        type: 'pie',
+        radius: ['55%', '67%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: true,
+        itemStyle: {
+          borderRadius: 6,
+          borderWidth: 1.5,
+          borderColor: 'transparent'
+        },
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: {
+          scale: true,
+          scaleSize: 3
+        },
+        data: summaryRows.map((item) => ({
+          value: item.value,
+          name: item.name,
+          itemStyle: { color: item.color }
         }))
       }
     ]
   });
 
   chartInstance.on('mouseover', (params: any) => {
-    activeIndex.value = Number(params.dataIndex);
+    if (params.seriesIndex === 0) {
+      activeIndex.value = Number(params.dataIndex);
+      return;
+    }
+    if (params.seriesIndex === 1) {
+      activeIndex.value = Number(params.dataIndex) === 0 ? 4 : -1;
+    }
   });
   chartInstance.on('mouseout', () => {
     activeIndex.value = -1;
@@ -285,12 +338,12 @@ onUnmounted(() => {
 
 .card-header {
   /* 三张卡片头部等高：标题换行与否都不影响下方图表对齐 */
-  min-height: 52px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 9px 16px;
   cursor: pointer;
 }
 

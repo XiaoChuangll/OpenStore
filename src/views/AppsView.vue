@@ -82,7 +82,7 @@
               v-for="(category, index) in categories" 
               :key="index"
               class="category-card"
-              :style="{ backgroundColor: category.color }"
+              :style="{ '--category-color': category.color }"
               @click="handleCategoryClick(category)"
             >
               <div class="category-text">
@@ -678,7 +678,7 @@ onBeforeUnmount(() => {
 .search-container {
   width: 100%;
   max-width: 800px;
-  margin: 10px auto 30px;
+  margin: 4px auto 24px;
 }
 
 .search-input {
@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
 .device-tabs-wrapper {
   display: flex;
   justify-content: center;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 
 .device-tabs {
@@ -774,7 +774,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   isolation: isolate;
   cursor: default;
-  background: var(--el-bg-color);
 }
 
 .device-tabs-progress-bar {
@@ -922,6 +921,7 @@ onBeforeUnmount(() => {
 }
 
 .category-card {
+  --category-color: var(--el-color-primary);
   min-height: 72px;
   border-radius: 16px;
   padding: 12px 14px;
@@ -929,12 +929,14 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: white;
+  border: 1px solid color-mix(in srgb, var(--category-color) 20%, var(--el-border-color-lighter));
+  background: color-mix(in srgb, var(--category-color) 8%, var(--el-bg-color));
+  color: var(--el-text-color-primary);
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: transform 0.2s, box-shadow 0.2s;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--el-box-shadow-light);
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .view-header {
@@ -1027,7 +1029,17 @@ onBeforeUnmount(() => {
 }
 
 .category-card:hover {
-  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.22);
+  border-color: color-mix(in srgb, var(--category-color) 42%, var(--el-border-color));
+  background: color-mix(in srgb, var(--category-color) 11%, var(--el-bg-color));
+  box-shadow:
+    0 8px 18px -12px color-mix(in srgb, var(--category-color) 45%, rgba(15, 23, 42, 0.35));
+}
+
+.categories-grid-skeleton .category-card {
+  background: var(--el-fill-color-extra-light);
+  border-color: var(--el-border-color-lighter);
+  box-shadow: none;
+  transform: none;
 }
 
 .category-text {
@@ -1051,14 +1063,14 @@ onBeforeUnmount(() => {
   gap: 3px;
   margin-top: 3px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
 
 .category-count-number {
   font-size: 13px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.95);
+  color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1068,10 +1080,18 @@ onBeforeUnmount(() => {
   right: 8px;
   top: 50%;
   font-size: 46px;
-  opacity: 0.22;
+  color: var(--category-color);
+  opacity: 0.2;
   transform: translateY(-50%) rotate(-10deg);
+  transition: transform 0.18s ease, opacity 0.18s ease;
   pointer-events: none;
   z-index: 0;
+}
+
+.category-card:hover .category-icon-bg,
+.category-card:active .category-icon-bg {
+  opacity: 0.26;
+  transform: translateY(-50%) translateX(-2px) scale(1.08) rotate(-6deg);
 }
 
 /* Dark mode adjustments */
@@ -1081,6 +1101,18 @@ onBeforeUnmount(() => {
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
+  .apps-view {
+    padding: 14px;
+  }
+
+  .search-container {
+    margin: 0 auto 16px;
+  }
+
+  .device-tabs-wrapper {
+    margin-bottom: 16px;
+  }
+
   .device-tab .el-icon,
   .device-tab .count-badge {
     display: none;

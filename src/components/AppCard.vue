@@ -21,7 +21,11 @@
         {{ app.brief_desc || app.kind_name || app.category }}
       </p>
       <div class="app-meta">
-        <span class="version" v-if="app.version || app.versionName || app.version_name">
+        <span
+          class="version"
+          v-if="app.version || app.versionName || app.version_name"
+          :title="app.version || app.versionName || app.version_name"
+        >
           {{ app.version || app.versionName || app.version_name }}
         </span>
         <span class="downloads" v-if="app.down_count || app.download_count || app.download_count_str || app.down_count_desc">
@@ -142,7 +146,7 @@ const handleClick = () => {
   text-align: left;
   cursor: pointer;
   border: 1px solid var(--el-border-color-lighter);
-  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .app-card:hover {
@@ -159,6 +163,18 @@ const handleClick = () => {
   overflow: hidden;
   background: transparent;
   flex-shrink: 0;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.app-card:hover .app-icon-wrapper,
+.app-card:active .app-icon-wrapper {
+  box-shadow: 0 8px 16px -10px rgba(0, 0, 0, 0.4);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.app-card:active .app-icon-wrapper {
+  box-shadow: 0 3px 8px -6px rgba(0, 0, 0, 0.35);
+  transform: translateY(0) scale(0.97);
 }
 
 .app-icon {
@@ -209,11 +225,12 @@ const handleClick = () => {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
   font-size: 11px;
   color: var(--el-text-color-placeholder);
   flex-wrap: nowrap;
   min-width: 0;
+  overflow: hidden;
 }
 
 .downloads {
@@ -222,17 +239,20 @@ const handleClick = () => {
 }
 
 .version {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--el-color-primary);
   background-color: var(--el-color-primary-light-9);
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
   font-size: 10px;
-  line-height: 1.2;
+  line-height: 1.35;
   font-weight: 500;
   border: 1px solid var(--el-color-primary-light-8);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .time-badge {

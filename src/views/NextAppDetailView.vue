@@ -74,6 +74,12 @@
         </div>
       </header>
 
+      <AppScreenshotGallery
+        class="detail-screenshots"
+        :source="appDetail"
+        :app-name="appDetail.name"
+      />
+
       <!-- 正文：左侧介绍，右侧详细信息 -->
       <div class="detail-body">
         <!-- 左栏：应用介绍 + 更新记录竖排（同一容器，介绍不长时不留空隙） -->
@@ -236,6 +242,7 @@ import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } f
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowDown, Clock, Picture } from '@element-plus/icons-vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
+import AppScreenshotGallery from '../components/AppScreenshotGallery.vue';
 import DeviceIcon, { type DeviceKind } from '../components/DeviceIcon.vue';
 import { ElMessage } from 'element-plus';
 import { getAppDetail } from '../services/next-api';
@@ -688,6 +695,10 @@ onUnmounted(() => {
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
   box-shadow: var(--el-box-shadow-light);
+}
+
+.detail-screenshots {
+  margin-top: 16px;
 }
 
 .hero-icon {
@@ -1258,6 +1269,10 @@ onUnmounted(() => {
   .detail-body {
     margin-top: 12px;
     gap: 12px;
+  }
+
+  .detail-screenshots {
+    margin-top: 12px;
   }
 
   .panel {

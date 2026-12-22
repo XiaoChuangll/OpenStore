@@ -58,6 +58,11 @@
         </div>
       </el-card>
 
+      <AppScreenshotGallery
+        :source="appScreenshotSource"
+        :app-name="summary.app_name"
+      />
+
       <!-- 尝鲜测试入口 -->
       <el-card class="panel" shadow="never">
         <div class="panel-title">尝鲜测试 <span class="panel-count">{{ links.length }} 条</span></div>
@@ -174,10 +179,12 @@ import { CopyDocument } from '@element-plus/icons-vue';
 import { useLayoutStore } from '../stores/layout';
 import { clearPageShareMeta, setPageShareMeta, shareCurrentPage } from '../utils/page-share';
 import { goBackOrHome } from '../utils/route-scroll';
+import AppScreenshotGallery from '../components/AppScreenshotGallery.vue';
 import DeviceIcon, { type DeviceKind } from '../components/DeviceIcon.vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
 import MaintenanceTag from '../components/MaintenanceTag.vue';
 import { hmApi } from '../services/hm-api';
+import { getAppDetail } from '../services/next-api';
 import { isMaintenance } from '../services/upstream-status';
 
 defineOptions({ name: 'InviteTestDetailView' });
@@ -193,6 +200,9 @@ const rawLinks = ref<any[]>([]);
 const siblingTasks = ref<any[]>([]);
 /** 应用类型 / 分类（邀测摘要里没有，取应用信息接口） */
 const categoryText = ref('');
+/** 邀测接口不带截图，按 app_id 补取应用详情后交给截图画廊筛选 */
+const appScreenshotSource = ref<any>(null);
+let appExtrasRequestId = 0;
 
 const taskId = computed(() => String(route.params.taskId || ''));
 
@@ -255,15 +265,33 @@ const ctypeLabel = (ctype?: number) => {
   return ctype === 17 ? '纯血鸿蒙应用' : '应用';
 };
 
-/** 应用类型 / 分类：邀测摘要里没有，取应用信息接口的 kind_type_name + kind_name */
-const fetchCategory = async (appId?: string) => {
-  if (!appId) return;
+/** 补取应用分类与截图；应用详情不可用时回退到 appinfo 分类 */
+const fetchAppExtras = async (appId?: string) => {
+  if (!appId) {
+    categoryText.value = '';
+    appScreenshotSource.value = null;
+    return;
+  }
+  const requestId = ++appExtrasRequestId;
+
   try {
+    const detail = await getAppDetail(appId);
+    if (requestId !== appExtrasRequestId) return;
+    if (detail) {
+      categoryText.value = [detail.kind_type_name, detail.kind_name].filter(Boolean).join(' · ');
+      appScreenshotSource.value = detail;
+      return;
+    }
+
     const res = await hmApi.get<any>('/miaomiao/appinfo', { app_id: appId });
+    if (requestId !== appExtrasRequestId) return;
     const info = res?.data || null;
     categoryText.value = [info?.kind_type_name, info?.kind_name].filter(Boolean).join(' · ');
+    appScreenshotSource.value = null;
   } catch {
+    if (requestId !== appExtrasRequestId) return;
     categoryText.value = '';
+    appScreenshotSource.value = null;
   }
 };
 
@@ -406,7 +434,9 @@ const openTest = () => {
 const fetchDetail = async () => {
   if (!taskId.value) return;
   loading.value = true;
+  appExtrasRequestId += 1;
   categoryText.value = '';
+  appScreenshotSource.value = null;
   try {
     const res = await hmApi.get<any>(`/miaomiao/invite-records/${taskId.value}`);
     const data = res?.data || null;
@@ -415,8 +445,8 @@ const fetchDetail = async () => {
     rawLinks.value = Array.isArray(data?.links) ? data.links : [];
     siblingTasks.value = Array.isArray(data?.sibling_tasks) ? data.sibling_tasks : [];
 
-    // 应用类型 / 分类（不阻塞首屏）
-    void fetchCategory(summary.value?.app_id);
+    // 应用类型 / 分类与截图（不阻塞首屏）
+    void fetchAppExtras(summary.value?.app_id);
 
     // 顶栏只展示应用名称；分享卡片带上应用名称与说明
     const appName = summary.value?.app_name;

@@ -2,7 +2,7 @@
   <el-card class="chart-card" shadow="hover" :body-style="{ padding: 0 }">
     <template #header>
       <div class="card-header" @click="toggleCollapse">
-        <span class="card-title">目标SDK分布</span>
+        <span class="card-title">目标SDK</span>
         <div class="header-side">
           <MaintenanceTag />
           <span v-if="topName" class="chip">最多 {{ topName }}</span>
@@ -120,6 +120,21 @@ const initChart = async (data: any[]) => {
   const built = buildSdkRows(data);
   rows.value = built.rows;
   total.value = built.total;
+  const leadingRow = built.rows[0];
+  const summaryRows = leadingRow
+    ? [
+        {
+          name: `主流 ${leadingRow.name}`,
+          value: leadingRow.count,
+          color: leadingRow.color
+        },
+        {
+          name: '其他版本',
+          value: Math.max(0, built.total - leadingRow.count),
+          color: '#94a3b8'
+        }
+      ].filter((item) => item.value > 0)
+    : [];
 
   if (!built.total) {
     chartInstance?.dispose();
@@ -153,7 +168,7 @@ const initChart = async (data: any[]) => {
       {
         name: '目标 SDK',
         type: 'pie',
-        radius: ['64%', '88%'],
+        radius: ['77%', '90%'],
         center: ['50%', '50%'],
         avoidLabelOverlap: true,
         itemStyle: {
@@ -173,15 +188,38 @@ const initChart = async (data: any[]) => {
           name: row.name,
           itemStyle: { color: row.color }
         }))
+      },
+      {
+        name: '版本集中度',
+        type: 'pie',
+        radius: ['55%', '67%'],
+        center: ['50%', '50%'],
+        avoidLabelOverlap: true,
+        itemStyle: {
+          borderRadius: 6,
+          borderWidth: 1.5,
+          borderColor: 'transparent'
+        },
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: {
+          scale: true,
+          scaleSize: 3
+        },
+        data: summaryRows.map((item) => ({
+          value: item.value,
+          name: item.name,
+          itemStyle: { color: item.color }
+        }))
       }
     ]
   });
 
   chartInstance.on('mouseover', (params: any) => {
-    activeIndex.value = Number(params.dataIndex);
+    if (params.seriesIndex === 0) activeIndex.value = Number(params.dataIndex);
   });
-  chartInstance.on('mouseout', () => {
-    activeIndex.value = -1;
+  chartInstance.on('mouseout', (params: any) => {
+    if (params.seriesIndex === 0) activeIndex.value = -1;
   });
 };
 
@@ -241,12 +279,12 @@ onUnmounted(() => {
 
 .card-header {
   /* 三张卡片头部等高：标题换行与否都不影响下方图表对齐 */
-  min-height: 52px;
+  min-height: 46px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 9px 16px;
   cursor: pointer;
 }
 

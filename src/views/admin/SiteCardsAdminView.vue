@@ -61,22 +61,39 @@
       </p>
     </AdminSection>
 
-    <el-dialog v-model="showDialog" title="编辑卡片" :width="isMobile ? '100%' : '560px'" :fullscreen="isMobile">
-      <el-form label-position="top" :model="form">
-        <el-form-item label="标题">
-          <el-input v-model="form.title" />
-        </el-form-item>
-        <el-form-item label="启用">
-          <!-- 榜单排行的「启用」由下面两个图表按钮决定：点亮任意一个=启用，全灭=不启用 -->
-          <el-switch
-            v-model="form.enabledBoolean"
-            :disabled="form.key === 'rank-overview'"
-          />
-        </el-form-item>
-        <!-- 榜单排行有「经典图表」和「堆叠用量图」两张卡，前台想显示哪张（或都显示）由这里决定 -->
-        <el-form-item v-if="form.key === 'rank-overview'" label="榜单展示">
+    <el-dialog
+      v-model="showDialog"
+      :title="form.key === 'quick_entries' ? '编辑快捷入口卡片' : '编辑卡片'"
+      :width="isMobile ? '100%' : form.key === 'quick_entries' ? '860px' : '560px'"
+      :fullscreen="isMobile"
+      class="site-card-edit-dialog"
+      :class="{ 'is-quick-dialog': form.key === 'quick_entries' }"
+    >
+      <el-form label-position="top" :model="form" class="card-edit-form">
+        <div class="card-edit-basic">
+          <el-form-item label="卡片标题">
+            <el-input v-model="form.title" placeholder="请输入卡片标题" />
+          </el-form-item>
+          <el-form-item label="显示状态">
+            <div class="enable-control">
+              <div>
+                <strong>{{ form.enabledBoolean ? '已启用' : '已关闭' }}</strong>
+                <span v-if="form.key === 'rank-overview'">由下方榜单样式决定</span>
+              </div>
+              <el-switch
+                v-model="form.enabledBoolean"
+                :disabled="form.key === 'rank-overview'"
+              />
+            </div>
+          </el-form-item>
+        </div>
+
+        <el-form-item
+          v-if="form.key === 'rank-overview'"
+          label="榜单展示"
+          class="dialog-section-item"
+        >
           <div class="rank-display-field">
-            <!-- 点一下点亮、再点熄灭；可以两个都亮（=两张卡都显示） -->
             <div class="chip-row">
               <button
                 v-for="option in CHART_OPTIONS"
@@ -90,10 +107,6 @@
                 <span class="rank-chip-dot" aria-hidden="true"></span>{{ option.label }}
               </button>
             </div>
-            <!--
-              上下顺序：永远占着这块高度（未满足条件时只是隐藏），
-              否则点亮/熄灭按钮会让弹窗跟着忽高忽低。
-            -->
             <div class="chip-row" :class="{ 'is-hidden': rankCharts.length !== 2 }">
               <button
                 v-for="option in ORDER_OPTIONS"
@@ -109,8 +122,160 @@
             </div>
           </div>
         </el-form-item>
-        <template v-if="form.page === 'system'">
-          <el-form-item label="宽度">
+
+        <div v-if="form.key === 'quick_entries'" class="quick-manager">
+          <aside class="quick-entry-nav">
+            <div class="quick-nav-head">
+              <div>
+                <strong>入口列表</strong>
+                <span>{{ quickEntries.length }} / {{ MAX_QUICK_ENTRIES }}</span>
+              </div>
+              <el-button
+                circle
+                size="small"
+                :icon="Plus"
+                :disabled="quickEntries.length >= MAX_QUICK_ENTRIES"
+                title="添加入口"
+                @click="addQuickEntry"
+              />
+            </div>
+
+            <div v-if="quickEntries.length" class="quick-nav-list">
+              <button
+                v-for="(entry, index) in quickEntries"
+                :key="index"
+                type="button"
+                class="quick-nav-item"
+                :class="{ 'is-active': selectedQuickIndex === index }"
+                @click="selectedQuickIndex = index"
+              >
+                <span class="quick-nav-icon">
+                  <QuickEntryIcon :name="entry.icon" />
+                </span>
+                <span class="quick-nav-copy">
+                  <strong>{{ entry.title || '未命名入口' }}</strong>
+                  <small>{{ entry.url || '未设置链接' }}</small>
+                </span>
+                <span class="quick-nav-index">{{ index + 1 }}</span>
+              </button>
+            </div>
+            <div v-else class="quick-nav-empty">暂无快捷入口</div>
+
+            <el-button
+              class="quick-add-btn"
+              size="small"
+              plain
+              :icon="Plus"
+              :disabled="quickEntries.length >= MAX_QUICK_ENTRIES"
+              @click="addQuickEntry"
+            >
+              添加入口
+            </el-button>
+          </aside>
+
+          <section v-if="selectedQuickEntry" class="quick-entry-editor">
+            <div class="quick-editor-toolbar">
+              <div>
+                <strong>编辑入口 {{ selectedQuickIndex + 1 }}</strong>
+                <span>修改后可在下方预览前台效果</span>
+              </div>
+              <div class="quick-editor-actions">
+                <el-button
+                  text
+                  circle
+                  size="small"
+                  :icon="ArrowUp"
+                  :disabled="selectedQuickIndex === 0"
+                  title="上移"
+                  @click="moveQuickEntry(selectedQuickIndex, -1)"
+                />
+                <el-button
+                  text
+                  circle
+                  size="small"
+                  :icon="ArrowDown"
+                  :disabled="selectedQuickIndex === quickEntries.length - 1"
+                  title="下移"
+                  @click="moveQuickEntry(selectedQuickIndex, 1)"
+                />
+                <el-button
+                  text
+                  circle
+                  size="small"
+                  type="danger"
+                  :icon="Delete"
+                  title="删除"
+                  @click="removeQuickEntry(selectedQuickIndex)"
+                />
+              </div>
+            </div>
+
+            <div class="quick-editor-fields">
+              <label class="quick-field">
+                <span>标题</span>
+                <el-input v-model="selectedQuickEntry.title" placeholder="例如：应用库" />
+              </label>
+              <div class="quick-field-row">
+                <label class="quick-field">
+                  <span>图标</span>
+                  <el-select v-model="selectedQuickEntry.icon">
+                    <template #prefix>
+                      <QuickEntryIcon :name="selectedQuickEntry.icon" />
+                    </template>
+                    <el-option
+                      v-for="option in QUICK_ENTRY_ICON_OPTIONS"
+                      :key="option.value"
+                      :label="option.label"
+                      :value="option.value"
+                    >
+                      <span class="quick-icon-option">
+                        <QuickEntryIcon :name="option.value" />
+                        <span>{{ option.label }}</span>
+                      </span>
+                    </el-option>
+                  </el-select>
+                </label>
+                <label class="quick-field">
+                  <span>链接</span>
+                  <el-input
+                    v-model="selectedQuickEntry.url"
+                    placeholder="/apps 或 https://example.com"
+                  />
+                </label>
+              </div>
+              <label class="quick-field">
+                <span>说明</span>
+                <el-input
+                  v-model="selectedQuickEntry.description"
+                  placeholder="说明（可选）"
+                />
+              </label>
+            </div>
+
+            <div class="quick-preview">
+              <span class="quick-preview-label">前台卡片预览</span>
+              <div class="quick-preview-card">
+                <span class="quick-preview-icon">
+                  <QuickEntryIcon :name="selectedQuickEntry.icon" />
+                </span>
+                <span class="quick-preview-copy">
+                  <strong>{{ selectedQuickEntry.title || '入口标题' }}</strong>
+                  <span>{{ selectedQuickEntry.description || '入口说明会显示在这里' }}</span>
+                </span>
+                <el-icon class="quick-preview-arrow"><ArrowRight /></el-icon>
+              </div>
+            </div>
+          </section>
+
+          <section v-else class="quick-editor-empty">
+            <el-icon :size="28"><Plus /></el-icon>
+            <strong>还没有快捷入口</strong>
+            <span>点击左侧“添加入口”创建第一个入口</span>
+          </section>
+        </div>
+
+        <div v-if="form.page === 'system'" class="card-style-grid">
+          <el-form-item label="卡片宽度">
             <el-radio-group v-model="formStyle.span">
               <el-radio-button :value="12">半宽</el-radio-button>
               <el-radio-button :value="24">全宽</el-radio-button>
@@ -125,7 +290,7 @@
               <el-option label="紫色" value="bg-purple" />
             </el-select>
           </el-form-item>
-        </template>
+        </div>
       </el-form>
       <template #footer>
         <el-button @click="showDialog = false">取消</el-button>
@@ -155,10 +320,24 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, RefreshLeft } from '@element-plus/icons-vue';
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Delete,
+  Plus,
+  Refresh,
+  RefreshLeft,
+} from '@element-plus/icons-vue';
 import { getSiteCards, reorderSiteCards, resetSiteCards, updateSiteCard, type SiteCard } from '../../services/admin';
 import AdminSection from '../../components/admin/AdminSection.vue';
 import AdminPageHeader from '../../components/admin/AdminPageHeader.vue';
+import QuickEntryIcon from '../../components/QuickEntryIcon.vue';
+import {
+  normalizeQuickEntries,
+  QUICK_ENTRY_ICON_OPTIONS,
+  type QuickEntry,
+} from '../../utils/quick-entries';
 
 const props = defineProps<{ embedded?: boolean }>();
 const embedded = props.embedded === true;
@@ -208,6 +387,10 @@ const formStyle = ref({
   /** rankVariant === 'both' 时谁在上面：stacked=堆叠用量图在上（默认，沿用原顺序） */
   rankOrder: 'stacked' as 'stacked' | 'classic'
 });
+const MAX_QUICK_ENTRIES = 12;
+const quickEntries = ref<QuickEntry[]>([]);
+const selectedQuickIndex = ref(0);
+const selectedQuickEntry = computed(() => quickEntries.value[selectedQuickIndex.value] || null);
 
 /*
  * 榜单排行显示哪几张卡：用两个"点亮"按钮选（[] / [classic] / [stacked] / [classic, stacked]）。
@@ -334,11 +517,71 @@ const editRow = (row: CardRow) => {
       : variant === 'stacked'
         ? ['stacked']
         : ['classic'];
+  quickEntries.value =
+    row.key === 'quick_entries'
+      ? normalizeQuickEntries(style, false).map((entry) => ({ ...entry }))
+      : [];
+  selectedQuickIndex.value = 0;
   showDialog.value = true;
+};
+
+const addQuickEntry = () => {
+  if (quickEntries.value.length >= MAX_QUICK_ENTRIES) {
+    ElMessage.warning(`最多添加 ${MAX_QUICK_ENTRIES} 个快捷入口`);
+    return;
+  }
+  quickEntries.value.push({
+    title: '',
+    description: '',
+    url: '',
+    icon: 'link',
+  });
+  selectedQuickIndex.value = quickEntries.value.length - 1;
+};
+
+const removeQuickEntry = (index: number) => {
+  quickEntries.value.splice(index, 1);
+  if (!quickEntries.value.length) {
+    selectedQuickIndex.value = 0;
+  } else if (selectedQuickIndex.value >= quickEntries.value.length) {
+    selectedQuickIndex.value = quickEntries.value.length - 1;
+  }
+};
+
+const moveQuickEntry = (index: number, delta: number) => {
+  const target = index + delta;
+  if (target < 0 || target >= quickEntries.value.length) return;
+  const [item] = quickEntries.value.splice(index, 1);
+  quickEntries.value.splice(target, 0, item);
+  selectedQuickIndex.value = target;
 };
 
 const save = async () => {
   if (!editingId.value) return;
+  let quickEntriesPayload: QuickEntry[] | null = null;
+  if (form.value.key === 'quick_entries') {
+    const cleaned = quickEntries.value
+      .map((entry) => ({
+        title: String(entry.title || '').trim(),
+        description: String(entry.description || '').trim(),
+        url: String(entry.url || '').trim(),
+        icon: String(entry.icon || 'link').trim() || 'link',
+      }))
+      .filter((entry) => entry.title || entry.description || entry.url);
+    if (!cleaned.length) {
+      ElMessage.warning('请至少添加一个快捷入口');
+      return;
+    }
+    if (cleaned.some((entry) => !entry.title || !entry.url)) {
+      ElMessage.warning('快捷入口需要填写标题和链接');
+      return;
+    }
+    if (cleaned.some((entry) => !/^(?:\/|https?:\/\/)/i.test(entry.url))) {
+      ElMessage.warning('快捷入口链接需以 / 或 http(s):// 开头');
+      return;
+    }
+    quickEntriesPayload = cleaned;
+  }
   saving.value = true;
   try {
     // 两个按钮的点亮状态折算回原来的 rankVariant，前台和接口都不用动
@@ -358,15 +601,30 @@ const save = async () => {
             // 只有两张都显示时顺序才有意义，其余情况存默认值
             rankOrder: rankVariant === 'both' ? formStyle.value.rankOrder : 'stacked'
           }
+        : form.value.key === 'quick_entries'
+          ? {
+              span: formStyle.value.span,
+              accent: formStyle.value.accent,
+              entries: quickEntriesPayload || [],
+            }
         : { span: formStyle.value.span, accent: formStyle.value.accent };
+    const nextTitle = form.value.title;
+    const nextEnabled = form.value.enabledBoolean ? 1 : 0;
+    const nextStyle = JSON.stringify(stylePayload);
     await updateSiteCard(editingId.value, {
-      title: form.value.title,
-      enabled: form.value.enabledBoolean ? 1 : 0,
-      style: JSON.stringify(stylePayload),
+      title: nextTitle,
+      enabled: nextEnabled,
+      style: nextStyle,
     });
+    const current = items.value.find((item) => item.id === editingId.value);
+    if (current) {
+      current.title = nextTitle;
+      current.enabled = nextEnabled;
+      current.enabledBoolean = nextEnabled === 1;
+      current.style = nextStyle;
+    }
     ElMessage.success('保存成功');
     showDialog.value = false;
-    fetchList();
   } catch (e: any) {
     ElMessage.error(e?.message || '保存失败');
   } finally {
@@ -878,6 +1136,377 @@ onBeforeUnmount(() => {
   transform: scale(1.3);
 }
 
+.card-edit-form :deep(.el-form-item) {
+  margin-bottom: 16px;
+}
+
+.card-edit-basic {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.9fr);
+  gap: 12px;
+}
+
+.card-edit-basic :deep(.el-form-item) {
+  margin-bottom: 14px;
+}
+
+.enable-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: var(--el-fill-color-extra-light);
+}
+
+.enable-control > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.enable-control strong {
+  color: var(--el-text-color-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.enable-control span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--el-text-color-secondary);
+  font-size: 10.5px;
+}
+
+.dialog-section-item {
+  padding: 14px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-fill-color-extra-light);
+}
+
+.dialog-section-item :deep(.el-form-item__label) {
+  margin-bottom: 10px;
+}
+
+.card-style-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.quick-manager {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(360px, calc(100vh - 300px), 420px);
+  overflow: hidden;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 14px;
+  background: var(--el-fill-color-extra-light);
+}
+
+.quick-entry-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  border-right: 1px solid var(--el-border-color-lighter);
+  background: var(--el-fill-color-lighter);
+}
+
+.quick-nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.quick-nav-head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.quick-nav-head strong {
+  color: var(--el-text-color-primary);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.quick-nav-head span {
+  color: var(--el-text-color-placeholder);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quick-nav-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color) transparent;
+}
+
+.quick-nav-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 20px;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.quick-nav-item:hover {
+  background: var(--el-fill-color);
+}
+
+.quick-nav-item.is-active {
+  border-color: color-mix(in srgb, var(--el-color-primary) 28%, var(--el-border-color));
+  background: color-mix(in srgb, var(--el-color-primary) 9%, var(--el-bg-color));
+}
+
+.quick-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--el-text-color-secondary);
+  font-size: 17px;
+}
+
+.quick-nav-item.is-active .quick-nav-icon {
+  color: var(--el-color-primary);
+}
+
+.quick-nav-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.quick-nav-copy strong,
+.quick-nav-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-nav-copy strong {
+  color: var(--el-text-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quick-nav-copy small {
+  color: var(--el-text-color-placeholder);
+  font-size: 9.5px;
+}
+
+.quick-nav-index {
+  color: var(--el-text-color-placeholder);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.quick-nav-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+}
+
+.quick-add-btn {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.quick-entry-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color) transparent;
+}
+
+.quick-editor-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.quick-editor-toolbar > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quick-editor-toolbar strong {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.quick-editor-toolbar span {
+  color: var(--el-text-color-secondary);
+  font-size: 10.5px;
+}
+
+.quick-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.quick-editor-actions .el-button + .el-button {
+  margin-left: 0;
+}
+
+.quick-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quick-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.quick-field > span {
+  color: var(--el-text-color-regular);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.quick-field-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.quick-icon-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quick-preview {
+  margin-top: 16px;
+}
+
+.quick-preview-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 10.5px;
+}
+
+.quick-preview-card {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--el-bg-color);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.quick-preview-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--el-color-primary);
+  font-size: 19px;
+}
+
+.quick-preview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quick-preview-copy strong,
+.quick-preview-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-preview-copy strong {
+  color: var(--el-text-color-primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.quick-preview-copy span {
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+}
+
+.quick-preview-arrow {
+  color: var(--el-text-color-placeholder);
+  font-size: 13px;
+}
+
+.quick-editor-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px;
+  color: var(--el-text-color-placeholder);
+  text-align: center;
+}
+
+.quick-editor-empty strong {
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+}
+
+.quick-editor-empty span {
+  font-size: 11.5px;
+}
+
 @media (max-width: 640px) {
   .section-card {
     padding: 14px 12px;
@@ -890,6 +1519,40 @@ onBeforeUnmount(() => {
 
   .row-key {
     display: none;
+  }
+
+  .card-edit-basic,
+  .card-style-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .quick-manager {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .quick-entry-nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .quick-nav-list {
+    flex: 0 1 auto;
+    max-height: 180px;
+  }
+
+  .quick-entry-editor {
+    padding: 14px;
+    overflow: visible;
+  }
+
+  .quick-field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quick-preview {
+    margin-top: 4px;
   }
 }
 

@@ -414,6 +414,7 @@ db.serialize(() => {
         [card.page, card.key, card.title, card.sort_order, card.style ? JSON.stringify(card.style) : null]
       );
     });
+    db.run(`DELETE FROM site_cards WHERE page = 'system' AND key = 'quick_entries'`);
   };
 
   // 老库的 site_cards 没有 page 列：重建表，已有卡片归到首页「系统」页签，再补齐其它页面的默认卡片

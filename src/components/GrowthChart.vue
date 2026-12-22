@@ -78,6 +78,12 @@ import MaintenanceTag from './MaintenanceTag.vue';
 import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
 import { selectWidthOf } from '../utils/select-width';
+import {
+  getChartIconOffset,
+  getChartIconSize,
+  getVisibleCategoryCount,
+  type ChartDataZoomState
+} from '../utils/chart-icon-size';
 
 /** 下拉框宽度按最长选项计算 */
 const PAGE_SIZE_LABELS = ['10条', '20条', '30条', '50条'];
@@ -211,6 +217,45 @@ const goToRank = () => {
   }
 };
 
+let iconSizeRaf: number | null = null;
+
+const syncChartIconSize = () => {
+  if (!chartInstance || !chartRef.value) return;
+  const option = chartInstance.getOption() as { dataZoom?: ChartDataZoomState[] };
+  const visibleCount = getVisibleCategoryCount(option.dataZoom?.[0], chartData.value.length);
+  const iconSize = getChartIconSize({
+    chartWidth: chartRef.value.clientWidth,
+    totalCount: chartData.value.length,
+    visibleCount
+  });
+  chartInstance.setOption({
+    series: [
+      {},
+      {
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize)
+      }
+    ]
+  });
+};
+
+const scheduleChartIconSize = () => {
+  if (iconSizeRaf !== null) return;
+  iconSizeRaf = requestAnimationFrame(() => {
+    iconSizeRaf = null;
+    syncChartIconSize();
+  });
+};
+
+const disposeChart = () => {
+  if (iconSizeRaf !== null) {
+    cancelAnimationFrame(iconSizeRaf);
+    iconSizeRaf = null;
+  }
+  chartInstance?.dispose();
+  chartInstance = null;
+};
+
 const initChart = () => {
   const el = chartRef.value;
   if (viewMode.value !== 'chart' || !el) return;
@@ -225,6 +270,7 @@ const initChart = () => {
         router.push({ name: 'app-dashboard', query: { app_id: item.app_id } });
       }
     });
+    chartInstance.on('datazoom', scheduleChartIconSize);
   }
 
   if (!chartData.value.length) {
@@ -234,6 +280,11 @@ const initChart = () => {
   
   const data = chartData.value;
   const names = data.map(item => item.name || item.app?.name || 'Unknown');
+  const iconSize = getChartIconSize({
+    chartWidth: el.clientWidth,
+    totalCount: data.length,
+    visibleCount: Math.min(10, data.length)
+  });
   
   let values: number[] = [];
   let seriesName = '';
@@ -306,8 +357,8 @@ const initChart = () => {
         name: '图标',
         type: 'pictorialBar',
         symbolPosition: 'end',
-        symbolSize: [30, 30],
-        symbolOffset: [0, -20],
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize),
         z: 10,
         tooltip: { show: false },
         data: data.map((item, index) => ({
@@ -332,6 +383,7 @@ const initChart = () => {
   };
 
   chartInstance.setOption(option, true);
+  syncChartIconSize();
 };
 
 const loading = ref(false);
@@ -426,6 +478,7 @@ const handleResize = () => {
     return;
   }
   chartInstance.resize();
+  syncChartIconSize();
 };
 
 let resizeObserver: ResizeObserver | null = null;
@@ -446,8 +499,7 @@ watch(viewMode, async (mode) => {
     ensureResizeObserver();
     initChart();
   } else {
-    chartInstance?.dispose();
-    chartInstance = null;
+    disposeChart();
     resizeObserver?.disconnect();
     observedEl = null;
   }
@@ -471,8 +523,7 @@ onUnmounted(() => {
   resizeObserver?.disconnect();
   resizeObserver = null;
   observedEl = null;
-  chartInstance?.dispose();
-  chartInstance = null;
+  disposeChart();
 });
 </script>
 

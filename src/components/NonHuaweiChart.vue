@@ -105,6 +105,12 @@ import { hmApi } from '../services/hm-api';
 import MaintenanceTag from './MaintenanceTag.vue';
 import { getCategoryGrowthRanking, mergeCategoryGrowth, getAppsByCategory } from '../services/next-api';
 import { selectWidthOf } from '../utils/select-width';
+import {
+  getChartIconOffset,
+  getChartIconSize,
+  getVisibleCategoryCount,
+  type ChartDataZoomState
+} from '../utils/chart-icon-size';
 
 /** 下拉框宽度按最长选项计算 */
 const PAGE_SIZE_LABELS = ['10条', '20条', '30条', '50条'];
@@ -324,12 +330,54 @@ const updateVisibility = () => {
   });
 };
 
+let iconSizeRaf: number | null = null;
+
+const syncChartIconSize = () => {
+  if (!chartInstance || !chartRef.value) return;
+  const option = chartInstance.getOption() as { dataZoom?: ChartDataZoomState[] };
+  const visibleCount = getVisibleCategoryCount(option.dataZoom?.[0], chartData.value.length);
+  const iconSize = getChartIconSize({
+    chartWidth: chartRef.value.clientWidth,
+    totalCount: chartData.value.length,
+    visibleCount
+  });
+  chartInstance.setOption({
+    series: [
+      {},
+      {
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize)
+      }
+    ]
+  });
+};
+
+const scheduleChartIconSize = () => {
+  if (iconSizeRaf !== null) return;
+  iconSizeRaf = requestAnimationFrame(() => {
+    iconSizeRaf = null;
+    syncChartIconSize();
+  });
+};
+
+const disposeChart = () => {
+  if (iconSizeRaf !== null) {
+    cancelAnimationFrame(iconSizeRaf);
+    iconSizeRaf = null;
+  }
+  chartInstance?.dispose();
+  chartInstance = null;
+};
+
 const initChart = () => {
   if (viewMode.value !== 'chart' || !chartRef.value) return;
   ensureResizeObserver();
   // 等待容器获得有效尺寸。
   if (!chartRef.value.clientWidth || !chartRef.value.clientHeight) return;
-  if (!chartInstance) chartInstance = echarts.init(chartRef.value);
+  if (!chartInstance) {
+    chartInstance = echarts.init(chartRef.value);
+    chartInstance.on('datazoom', scheduleChartIconSize);
+  }
   if (!chartData.value.length) {
     chartInstance.clear();
     return;
@@ -339,6 +387,11 @@ const initChart = () => {
   const names = data.map(item => item.name);
   const downloads = data.map(item => item.current_download_count || item.download_count);
   const increments = data.map(item => item.download_increment || 0);
+  const iconSize = getChartIconSize({
+    chartWidth: chartRef.value.clientWidth,
+    totalCount: data.length,
+    visibleCount: Math.min(10, data.length)
+  });
   
   const option = {
     tooltip: {
@@ -438,8 +491,8 @@ const initChart = () => {
         name: '图标',
         type: 'pictorialBar',
         symbolPosition: 'end',
-        symbolSize: [30, 30],
-        symbolOffset: [0, -20],
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize),
         z: 10,
         tooltip: { show: false },
         yAxisIndex: 0,
@@ -464,6 +517,7 @@ const initChart = () => {
   };
   
   chartInstance.setOption(option);
+  syncChartIconSize();
 
   chartInstance.on('click', (params) => {
     const item = chartData.value[params.dataIndex];
@@ -608,6 +662,7 @@ const handleResize = () => {
     return;
   }
   chartInstance.resize();
+  syncChartIconSize();
 };
 
 let resizeObserver: ResizeObserver | null = null;
@@ -628,8 +683,7 @@ watch(viewMode, async (mode) => {
     await nextTick();
     initChart();
   } else {
-    chartInstance?.dispose();
-    chartInstance = null;
+    disposeChart();
   }
 });
 
@@ -647,7 +701,7 @@ onUnmounted(() => {
     resizeObserver = null;
   }
   observedEl = null;
-  chartInstance?.dispose();
+  disposeChart();
 });
 </script>
 

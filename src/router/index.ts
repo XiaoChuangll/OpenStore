@@ -150,7 +150,7 @@ const router = createRouter({
       path: '/rank/daily-kings',
       name: 'daily-kings-rank',
       component: DailyKingsView,
-      meta: { title: '每日下载王', description: '按日期回顾每日下载量最高的应用，观察头部应用轮换。' }
+      meta: { title: '下载王', description: '按日期回顾每日下载量最高的应用，观察头部应用轮换。' }
     },
     {
       path: '/system-status',

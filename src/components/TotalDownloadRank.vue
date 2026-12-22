@@ -101,6 +101,12 @@ import MaintenanceTag from './MaintenanceTag.vue';
 import { animateHeightChange } from '../utils/collapse-animate';
 import { hmApi } from '../services/hm-api';
 import { selectWidthOf } from '../utils/select-width';
+import {
+  getChartIconOffset,
+  getChartIconSize,
+  getVisibleCategoryCount,
+  type ChartDataZoomState
+} from '../utils/chart-icon-size';
 
 /** 下拉框宽度按「最长的那条选项」算 */
 const PAGE_SIZE_LABELS = ['10条', '20条', '30条', '50条'];
@@ -250,6 +256,11 @@ const buildChartOption = (data: any[]) => {
   const names = data.map((item) => item.name);
   const downloads = data.map((item) => item.current_download_count || item.download_count);
   const increments = data.map((item) => item.download_increment || 0);
+  const iconSize = getChartIconSize({
+    chartWidth: chartRef.value?.clientWidth || 0,
+    totalCount: data.length,
+    visibleCount: Math.min(10, data.length)
+  });
 
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
@@ -293,8 +304,8 @@ const buildChartOption = (data: any[]) => {
         name: '图标',
         type: 'pictorialBar',
         symbolPosition: 'end',
-        symbolSize: [30, 30],
-        symbolOffset: [0, -20],
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize),
         z: 10,
         tooltip: { show: false },
         yAxisIndex: 0,
@@ -315,6 +326,36 @@ const buildChartOption = (data: any[]) => {
   };
 };
 
+let iconSizeRaf: number | null = null;
+
+const syncChartIconSize = () => {
+  if (!chartInstance || !chartRef.value) return;
+  const option = chartInstance.getOption() as { dataZoom?: ChartDataZoomState[] };
+  const visibleCount = getVisibleCategoryCount(option.dataZoom?.[0], appRows.value.length);
+  const iconSize = getChartIconSize({
+    chartWidth: chartRef.value.clientWidth,
+    totalCount: appRows.value.length,
+    visibleCount
+  });
+  chartInstance.setOption({
+    series: [
+      {},
+      {
+        symbolSize: [iconSize, iconSize],
+        symbolOffset: getChartIconOffset(iconSize)
+      }
+    ]
+  });
+};
+
+const scheduleChartIconSize = () => {
+  if (iconSizeRaf !== null) return;
+  iconSizeRaf = requestAnimationFrame(() => {
+    iconSizeRaf = null;
+    syncChartIconSize();
+  });
+};
+
 const renderChart = () => {
   const el = chartRef.value;
   if (!el || !el.clientWidth || !el.clientHeight) return;
@@ -324,9 +365,11 @@ const renderChart = () => {
       const item = appRows.value[params.dataIndex];
       if (item?.app_id) router.push({ name: 'app-dashboard', query: { app_id: item.app_id } });
     });
+    chartInstance.on('datazoom', scheduleChartIconSize);
   }
   chartInstance.setOption(buildChartOption(appRows.value), true);
   chartInstance.resize();
+  syncChartIconSize();
 };
 
 /** 图表里切换「总量 / 增量」：沿用图例开关，不重画整张图 */
@@ -345,6 +388,10 @@ const updateChartVisibility = () => {
 };
 
 const disposeChart = () => {
+  if (iconSizeRaf !== null) {
+    cancelAnimationFrame(iconSizeRaf);
+    iconSizeRaf = null;
+  }
   chartInstance?.dispose();
   chartInstance = null;
 };
@@ -357,6 +404,7 @@ const handleResize = () => {
     return;
   }
   chartInstance.resize();
+  syncChartIconSize();
 };
 
 let resizeObserver: ResizeObserver | null = null;

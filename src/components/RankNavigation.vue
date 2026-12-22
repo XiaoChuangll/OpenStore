@@ -33,7 +33,7 @@ const TABS = [
   { label: '飙升榜', path: '/rank/growth' },
   { label: '新星榜', path: '/rank/rising' },
   { label: '下载量', path: '/rank/history' },
-  { label: '每日下载王', path: '/rank/daily-kings' },
+  { label: '下载王', path: '/rank/daily-kings' },
   { label: '第三方', path: '/rank/non-huawei' },
   { label: '评分榜', path: '/rank/rating' },
   { label: '口碑榜', path: '/rank/reputation' }

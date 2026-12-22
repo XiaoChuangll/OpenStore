@@ -3,12 +3,13 @@ import { onWS } from './ws';
 import { hmApi } from './hm-api';
 
 /*
- * 「保存即失效」：后台保存后服务端广播 `<x>:update`，这里监听并
- *   1) 清掉 hm-api 缓存（应用列表 / 榜单等上游数据）；
- *   2) 递增 contentVersion，页面 watch 它重新取数。
- * WS 需要登录态，匿名访客靠各自的 TTL 兜底。
+ * 「保存即失效」：后台保存后服务端广播 `<x>:update`，这里记录事件类型与
+ * 载荷并递增 contentVersion，由各页面按需刷新。WS 需要登录态，匿名访客靠
+ * 各自的 TTL 兜底。
  */
 export const contentVersion = ref(0);
+export const contentEventType = ref('');
+export const contentEventPayload = ref<unknown>(null);
 
 /** 会触发前台刷新的后台事件（日志类不在此列） */
 const CONTENT_EVENTS = new Set([
@@ -29,9 +30,12 @@ let bound = false;
 export const initContentRefresh = () => {
   if (bound) return;
   bound = true;
-  onWS((type: string) => {
+  onWS((type: string, payload: unknown) => {
     if (!CONTENT_EVENTS.has(type)) return;
-    hmApi.clearCache();
+    // 页面卡片只是配置变更，不影响上游应用列表与榜单数据
+    if (type !== 'site_cards:update') hmApi.clearCache();
+    contentEventType.value = type;
+    contentEventPayload.value = payload ?? null;
     contentVersion.value += 1;
   });
 };
