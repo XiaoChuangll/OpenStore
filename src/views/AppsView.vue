@@ -26,37 +26,46 @@
       </el-input>
     </div>
 
-    <div v-if="viewMode === 'home'" class="home-content">
-      <!-- Device Tabs (Segmented Control) -->
-      <div class="device-tabs-wrapper">
-        <div class="device-tabs">
-          <div
-            v-if="categoriesLoading"
-            class="device-tabs-progress-bar"
-            :style="{ width: `${skeletonProgress}%` }"
-          ></div>
-          <div 
-            class="tab-glider" 
-            :style="{ 
-              transform: `translateX(${devices.findIndex(d => d.key === activeDevice) * 100}%)`,
-              width: `${100 / devices.length}%`
-            }"
-          ></div>
-          <div 
-            v-for="device in devices" 
-            :key="device.key"
-            class="device-tab"
-            :class="{ active: activeDevice === device.key }"
-            @click="activeDevice = device.key"
-            :style="{ width: `${100 / devices.length}%` }"
+    <!-- Device Tabs (Segmented Control) -->
+    <div
+      v-if="viewMode !== 'search'"
+      class="device-tabs-wrapper"
+      :class="{ 'is-category': viewMode === 'category' }"
+    >
+      <div class="device-tabs">
+        <div
+          v-if="categoriesLoading"
+          class="device-tabs-progress-bar"
+          :style="{ width: `${skeletonProgress}%` }"
+        ></div>
+        <div
+          class="tab-glider"
+          :style="{
+            transform: `translateX(${devices.findIndex(d => d.key === activeDevice) * 100}%)`,
+            width: `${100 / devices.length}%`
+          }"
+        ></div>
+        <div
+          v-for="device in devices"
+          :key="device.key"
+          class="device-tab"
+          :class="{ active: activeDevice === device.key }"
+          @click="activeDevice = device.key"
+          :style="{ width: `${100 / devices.length}%` }"
+        >
+          <el-icon><component :is="device.icon" v-bind="device.iconProps" /></el-icon>
+          <span class="tab-label">{{ device.label }}</span>
+          <span
+            v-if="deviceStats[device.key] !== undefined && deviceStats[device.key] !== ''"
+            class="count-badge"
           >
-            <el-icon><component :is="device.icon" v-bind="device.iconProps" /></el-icon>
-            <span class="tab-label">{{ device.label }}</span>
-            <span v-if="deviceStats[device.key]" class="count-badge">{{ deviceStats[device.key] }}</span>
-          </div>
+            {{ deviceStats[device.key] }}
+          </span>
         </div>
       </div>
+    </div>
 
+    <div v-if="viewMode === 'home'" class="home-content">
       <!-- Categories Grid -->
       <div class="categories-grid-wrapper">
         <div v-if="showHomeSkeleton" class="categories-grid categories-grid-skeleton" aria-hidden="true">
@@ -258,6 +267,7 @@ const showHomeSkeleton = computed(() => categoriesLoading.value || categories.va
 const categoryPageKey = computed(() => `${activeDevice.value}-${categoryPageVersion.value}`);
 
 const deviceStats = ref<Record<string, number | string>>({
+  all: '',
   phone: '-',
   tv: '-',
   tablet: '-',
@@ -265,6 +275,8 @@ const deviceStats = ref<Record<string, number | string>>({
   watch: '-',
   pc: '-'
 });
+let globalDeviceStats: Record<string, number | string> | null = null;
+let categoryStatsRequestId = 0;
 
 const devices = [
   { key: 'all', label: '全部', icon: Menu },
@@ -310,23 +322,36 @@ const loadCategoriesForDevice = async (deviceKey: string) => {
   return mapCategoryList(list);
 };
 
+const categorySnapshotRequests = new Map<string, Promise<any[]>>();
+
+const ensureCategorySnapshot = async (deviceKey: string) => {
+  const cached = categorySnapshots.get(deviceKey);
+  if (cached) return cached;
+
+  const pending = categorySnapshotRequests.get(deviceKey);
+  if (pending) return pending;
+
+  const request = loadCategoriesForDevice(deviceKey)
+    .then((list) => {
+      categorySnapshots.set(deviceKey, list);
+      return list;
+    })
+    .finally(() => {
+      categorySnapshotRequests.delete(deviceKey);
+    });
+  categorySnapshotRequests.set(deviceKey, request);
+  return request;
+};
+
 /**
  * 找到该分类对应的别名组（后台 overview 里带下来的 aliases）。
  * 直接打开 /apps?category=xxx 时本地还没有快照，就先拉一次分类表再取。
  */
 const resolveCategoryAliases = async (name: string, deviceKey: string): Promise<string[]> => {
-  const cached = categorySnapshots.get(deviceKey);
-  const hit = cached?.find((item: any) => item.name === name)?.aliases;
+  const list = await ensureCategorySnapshot(deviceKey).catch(() => []);
+  const hit = list.find((item: any) => item.name === name)?.aliases;
   if (Array.isArray(hit) && hit.length) return hit;
-
-  try {
-    const list = await loadCategoriesForDevice(deviceKey);
-    categorySnapshots.set(deviceKey, list);
-    const found = list.find((item: any) => item.name === name)?.aliases;
-    return Array.isArray(found) && found.length ? found : [name];
-  } catch {
-    return [name];
-  }
+  return [name];
 };
 
 const startSkeletonProgress = () => {
@@ -361,21 +386,30 @@ const prewarmCategorySnapshots = async () => {
   if (prewarmStarted) return;
   prewarmStarted = true;
 
-  const queue = devices
-    .map((device) => device.key)
-    .filter((deviceKey) => !categorySnapshots.has(deviceKey));
+  await Promise.all(
+    devices.map(async ({ key }) => {
+      try {
+        await ensureCategorySnapshot(key);
+      } catch (error) {
+        console.warn(`Failed to prewarm categories for ${key}`, error);
+      }
+    })
+  );
+};
 
-  for (const deviceKey of queue) {
-    try {
-      const mappedCategories = await loadCategoriesForDevice(deviceKey);
-      categorySnapshots.set(deviceKey, mappedCategories);
-    } catch (error) {
-      console.warn(`Failed to prewarm categories for ${deviceKey}`, error);
-    }
-  }
+const formatDeviceStat = (value: unknown) => {
+  const count = Number(value) || 0;
+  if (count > 10000) return `${(count / 10000).toFixed(1)}w`;
+  if (count > 1000) return `${(count / 1000).toFixed(1)}k`;
+  return String(count);
 };
 
 const fetchDeviceStats = async () => {
+  if (globalDeviceStats) {
+    deviceStats.value = { ...globalDeviceStats };
+    return;
+  }
+
   try {
     const res = await getDevices();
     let list: any[] = [];
@@ -391,19 +425,59 @@ const fetchDeviceStats = async () => {
       if (val !== undefined) idToKey[val] = key;
     });
 
+    const next: Record<string, number | string> = {
+      all: '',
+      phone: '-',
+      tv: '-',
+      tablet: '-',
+      watch: '-',
+      pc: '-'
+    };
     list.forEach((item: any) => {
-       const key = idToKey[item.id || item.device_id || item.code];
-       if (key) {
-         // Format count (e.g. 1200 -> 1.2k)
-         let count = item.count || item.app_count || 0;
-         if (count > 10000) count = (count / 10000).toFixed(1) + 'w';
-         else if (count > 1000) count = (count / 1000).toFixed(1) + 'k';
-         deviceStats.value[key] = count;
-       }
+      const key = idToKey[item.id || item.device_id || item.code];
+      if (key) next[key] = formatDeviceStat(item.count || item.app_count || 0);
      });
+    globalDeviceStats = next;
+    deviceStats.value = { ...next };
   } catch (e) {
     console.error('Failed to fetch device stats', e);
   }
+};
+
+const findCategoryForDevice = (list: any[], categoryName: string) =>
+  list.find(
+    (item) =>
+      item?.name === categoryName ||
+      (Array.isArray(item?.aliases) && item.aliases.includes(categoryName))
+  );
+
+const fetchCategoryDeviceStats = async (categoryName: string) => {
+  const requestId = ++categoryStatsRequestId;
+  const immediate: Record<string, number | string> = {};
+  devices.forEach(({ key }) => {
+    const cached = categorySnapshots.get(key);
+    if (!cached) {
+      immediate[key] = '-';
+      return;
+    }
+    const item = findCategoryForDevice(cached, categoryName);
+    immediate[key] = item ? formatDeviceStat(item.count) : '0';
+  });
+  deviceStats.value = immediate;
+
+  const entries = await Promise.all(
+    devices.map(async ({ key }) => {
+      try {
+        const list = await ensureCategorySnapshot(key);
+        const item = findCategoryForDevice(list, categoryName);
+        return [key, item ? formatDeviceStat(item.count) : '0'] as const;
+      } catch {
+        return [key, ''] as const;
+      }
+    })
+  );
+  if (requestId !== categoryStatsRequestId) return;
+  deviceStats.value = Object.fromEntries(entries);
 };
 
 const fetchCategories = async () => {
@@ -593,7 +667,7 @@ const syncFromRoute = () => {
   const routeDevice = route.query.device;
   if (typeof routeDevice === 'string' && DEVICE_KEYS.has(routeDevice)) {
     activeDevice.value = routeDevice;
-  } else if (viewMode.value === 'home') {
+  } else if (viewMode.value !== 'search') {
     activeDevice.value = 'all';
   }
 
@@ -603,6 +677,10 @@ const syncFromRoute = () => {
   } else {
     currentPage.value = 1;
     fetchApps();
+    if (viewMode.value === 'category') {
+      const categoryName = typeof route.query.category === 'string' ? route.query.category : '';
+      if (categoryName) void fetchCategoryDeviceStats(categoryName);
+    }
   }
 };
 
@@ -633,7 +711,7 @@ watch(activeDevice, (key) => {
    * 之前只在组件内存里记着，点进应用详情再返回 / 刷新页面 / 复制链接时都会掉回「全部」。
    * 这里用 replace 不进历史，避免每切一次设备多一条后退记录。
    */
-  if (viewMode.value !== 'home') return;
+  if (viewMode.value === 'search') return;
   const nextDevice = key === 'all' ? '' : String(key);
   if (String(route.query.device || '') === nextDevice) return;
   const nextQuery: Record<string, any> = { ...route.query };
@@ -1123,6 +1201,21 @@ onBeforeUnmount(() => {
     font-size: 13px;
   }
 
+  .device-tabs-wrapper.is-category .device-tab {
+    gap: 3px;
+    padding: 8px 1px;
+    font-size: 12px;
+  }
+
+  .device-tabs-wrapper.is-category .count-badge {
+    display: inline-flex;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 3px;
+    font-size: 8.5px;
+    line-height: 13px;
+  }
+
   .categories-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
@@ -1374,6 +1467,12 @@ onBeforeUnmount(() => {
     overflow: visible;
     text-overflow: clip;
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .device-tabs-wrapper.is-category .count-badge {
+    display: none;
   }
 }
 </style>
