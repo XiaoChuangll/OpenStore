@@ -808,27 +808,70 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 760px) {
+  .site-stats-view :deep(.section-card) {
+    padding: 14px 12px;
+  }
+
+  .site-stats-view :deep(.section-head) {
+    gap: 10px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+
   .site-stats-view :deep(.section-left) {
     width: 100%;
   }
 
   .site-stats-view :deep(.section-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
     width: 100%;
     max-width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
+    align-items: center;
   }
 
   .site-stats-view :deep(.section-actions .el-radio-group) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: flex;
+    width: 100%;
     max-width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .site-stats-view :deep(.section-actions .el-radio-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .site-stats-view :deep(.section-actions .el-radio-button__inner) {
+    width: 100%;
+    margin-left: 0 !important;
+    padding-right: 6px;
+    padding-left: 6px;
+    box-sizing: border-box;
+  }
+
+  .site-stats-view :deep(.section-actions > .el-button) {
+    grid-row: 1;
+    grid-column: 2;
+    margin-left: 0;
   }
 
   .report-meta {
     width: 100%;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    line-height: 1.45;
   }
 
   .host-select {
+    grid-row: 1;
+    grid-column: 1;
     width: 100%;
   }
 
@@ -843,17 +886,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 520px) {
-  .site-stats-view :deep(.section-actions .el-radio-group) {
-    display: flex;
-    width: 100%;
-  }
-
-  .site-stats-view :deep(.section-actions .el-radio-button) {
-    flex: 1 1 0;
-  }
-
   .site-stats-view :deep(.section-actions .el-radio-button__inner) {
-    width: 100%;
     padding-right: 4px;
     padding-left: 4px;
   }

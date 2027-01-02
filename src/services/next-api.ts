@@ -240,6 +240,31 @@ export const getAppsByCategory = async (
   };
 };
 
+export const getAppsByDeveloper = async (
+  developerName: string,
+  page = 1,
+  size = 20
+) => {
+  const name = developerName.trim();
+  if (!name) return { data: [], total: 0 };
+
+  const query = new URLSearchParams({
+    page: String(Math.max(page, 1)),
+    page_size: String(size),
+    sort: 'download_count',
+    desc: 'true',
+    detail: 'true'
+  });
+  const response = await hmApi.post<any>(`/apps/query?${query.toString()}`, {
+    and: [{ key: 'developer_name', value: name, op: 'eq' }]
+  });
+
+  return {
+    data: normalizeListResponse(response),
+    total: extractTotal(response)
+  };
+};
+
 /** 大分类下载量增速排行的一条 */
 export interface CategoryGrowthItem {
   kind_id?: number;

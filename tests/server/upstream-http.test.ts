@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { createGate, attachStreamGuards, streamGuardStats } from '../../server/lib/upstream-http.cjs';
+import {
+  createGate,
+  attachStreamGuards,
+  streamGuardStats,
+  isUpstreamTimeoutError
+} from '../../server/lib/upstream-http.cjs';
 
 /** 够用的 Express 响应替身：会被 guard 挂 close 监听、也可能被 destroy */
 const makeRes = () => {
@@ -187,5 +192,18 @@ describe('流式传输护栏', () => {
     expect(stream.destroyed).toBe(true);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toMatch(/客户端已断开/);
+  });
+});
+
+describe('上游超时错误识别', () => {
+  it('识别 axios 超时错误', () => {
+    expect(isUpstreamTimeoutError({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' })).toBe(true);
+    expect(isUpstreamTimeoutError({ code: 'ETIMEDOUT' })).toBe(true);
+    expect(isUpstreamTimeoutError({ message: 'socket timeout' })).toBe(true);
+  });
+
+  it('普通连接错误不归为超时', () => {
+    expect(isUpstreamTimeoutError({ code: 'ECONNRESET', message: 'socket hang up' })).toBe(false);
+    expect(isUpstreamTimeoutError(new Error('connect ECONNREFUSED'))).toBe(false);
   });
 });

@@ -109,7 +109,9 @@ class HmApiClient {
     }
 
     // 所有线路都失败：5xx 视为上游维护中，全局提示条据此展示
-    noteUpstreamFailure((lastError as { response?: { status?: number } })?.response?.status);
+    const failureResponse = (lastError as { response?: { status?: number; data?: { code?: string } } })
+      ?.response;
+    noteUpstreamFailure(failureResponse?.status, failureResponse?.data?.code);
     console.error(`[HmApi] All endpoints failed for ${label}`, lastError);
     throw lastError;
   }

@@ -84,15 +84,12 @@
       <div class="detail-body">
         <!-- 左栏：应用介绍 + 更新记录竖排（同一容器，介绍不长时不留空隙） -->
         <div class="detail-main">
-          <section ref="introPanelRef" class="panel intro-panel">
+          <section
+            class="panel intro-panel"
+            :style="introPanelStyle"
+          >
             <h2 class="panel-title">应用介绍</h2>
-            <!-- 桌面端：介绍比右侧「技术信息」底部还长时收住，给展开 / 收起 -->
-            <div
-              ref="introBodyRef"
-              class="intro-body"
-              :class="{ 'is-clamped': isIntroClamped }"
-              :style="introClampStyle"
-            >
+            <div class="intro-body">
               <p class="panel-text">{{ appDetail.description || appDetail.intro || '暂无介绍' }}</p>
 
               <template v-if="newFeatures">
@@ -100,46 +97,24 @@
                 <p class="panel-text">{{ newFeatures }}</p>
               </template>
             </div>
-
-            <div v-if="introOverflows" ref="introToggleRowRef" class="intro-toggle-row">
-              <button type="button" class="intro-toggle" @click="toggleIntro">
-                <span>{{ introExpanded ? '收起' : '展开' }}</span>
-                <el-icon :size="12" class="intro-toggle-icon" :class="{ 'is-open': introExpanded }">
-                  <ArrowDown />
-                </el-icon>
-              </button>
-            </div>
           </section>
 
-          <!-- 更新记录：样式同「更新」页的更新历史，默认两条、按批展开 -->
-          <section v-if="updateRecords.length" class="panel update-panel">
-            <!-- 整条头部可点，箭头指示开合 -->
-            <div
-              class="update-header"
-              role="button"
-              tabindex="0"
-              :aria-expanded="!updatesCollapsed"
-              @click="toggleUpdatesCollapse"
-              @keydown.enter.prevent="toggleUpdatesCollapse"
-              @keydown.space.prevent="toggleUpdatesCollapse"
-            >
+          <section
+            v-if="updateRecords.length"
+            class="panel update-panel"
+            :style="updatePanelStyle"
+          >
+            <div class="update-header">
               <h2 class="update-title">
                 <el-icon><Clock /></el-icon>
                 更新记录
                 <span class="update-count">({{ updateRecords.length }})</span>
               </h2>
-              <el-icon
-                v-if="updateRecords.length > UPDATE_PREVIEW_COUNT"
-                class="update-chevron"
-                :class="{ 'is-open': !updatesCollapsed }"
-              >
-                <ArrowDown />
-              </el-icon>
             </div>
 
             <div class="update-body">
-              <ol ref="updateListRef" class="update-list" :style="updateListStyle">
-                <li v-for="item in visibleUpdates" :key="item.key" class="update-item">
+              <ol class="update-list">
+                <li v-for="item in updateRecords" :key="item.key" class="update-item">
                   <div class="update-item-head">
                     <span class="update-version">{{ item.version }}</span>
                     <span class="update-date">{{ item.dateText }}</span>
@@ -147,15 +122,6 @@
                   <p v-if="item.description" class="update-desc">{{ item.description }}</p>
                 </li>
               </ol>
-
-              <div v-if="!updatesCollapsed && hasMoreUpdates" class="intro-toggle-row">
-                <button type="button" class="intro-toggle" @click="showMoreUpdates">
-                  <span>展开更多</span>
-                  <el-icon :size="12" class="intro-toggle-icon">
-                    <ArrowDown />
-                  </el-icon>
-                </button>
-              </div>
             </div>
           </section>
         </div>
@@ -231,6 +197,48 @@
           </section>
         </aside>
       </div>
+
+      <section v-if="sameDeveloperApps.length" class="recommend-block">
+        <header class="recommend-head">
+          <div class="recommend-title-wrap">
+            <h2>同开发者应用</h2>
+            <span :title="appDetail.developer_name">{{ appDetail.developer_name }}</span>
+          </div>
+          <button type="button" class="recommend-more" @click="viewDeveloperApps">
+            查看全部
+            <el-icon><ArrowRight /></el-icon>
+          </button>
+        </header>
+        <div class="recommend-grid">
+          <AppCard
+            v-for="app in sameDeveloperApps"
+            :key="`developer-${app.app_id || app.id || app.pkg_name}`"
+            :app="app"
+            @click="openRecommendedApp(app)"
+          />
+        </div>
+      </section>
+
+      <section v-if="similarCategoryApps.length" class="recommend-block">
+        <header class="recommend-head">
+          <div class="recommend-title-wrap">
+            <h2>同类应用</h2>
+            <span :title="appDetail.kind_name">{{ appDetail.kind_name }}</span>
+          </div>
+          <button type="button" class="recommend-more" @click="viewCategoryApps">
+            查看全部
+            <el-icon><ArrowRight /></el-icon>
+          </button>
+        </header>
+        <div class="recommend-grid">
+          <AppCard
+            v-for="app in similarCategoryApps"
+            :key="`category-${app.app_id || app.id || app.pkg_name}`"
+            :app="app"
+            @click="openRecommendedApp(app)"
+          />
+        </div>
+      </section>
     </div>
 
     <el-empty v-else-if="!loading" description="未找到应用信息" />
@@ -240,16 +248,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ArrowDown, Clock, Picture } from '@element-plus/icons-vue';
+import { ArrowRight, Clock, Picture } from '@element-plus/icons-vue';
 import HarmonyShareIcon from '../components/HarmonyShareIcon.vue';
 import AppScreenshotGallery from '../components/AppScreenshotGallery.vue';
+import AppCard from '../components/AppCard.vue';
 import DeviceIcon, { type DeviceKind } from '../components/DeviceIcon.vue';
 import { ElMessage } from 'element-plus';
-import { getAppDetail } from '../services/next-api';
+import { getAppDetail, getAppsByCategory, getAppsByDeveloper } from '../services/next-api';
 import { hmApi } from '../services/hm-api';
 import { useLayoutStore } from '../stores/layout';
 import { goBackOrHome } from '../utils/route-scroll';
 import { buildAppShareMeta, clearPageShareMeta, setPageShareMeta, shareCurrentPage } from '../utils/page-share';
+import { selectRecommendedApps } from '../utils/app-recommendations';
 
 const route = useRoute();
 const router = useRouter();
@@ -258,10 +268,14 @@ const loading = ref(false);
 const appDetail = ref<any>(null);
 /** 版本快照（apps/metrics/{pkg}）：更新记录取自这里 */
 const metrics = ref<any[]>([]);
-/** 更新记录默认只露两条，之后每次「展开更多」再放一批 */
-const UPDATE_PREVIEW_COUNT = 2;
-const UPDATE_STEP = 5;
-const updatesShown = ref(UPDATE_PREVIEW_COUNT);
+const RECOMMEND_LIMIT = 8;
+const DESKTOP_LAYOUT_MIN_WIDTH = 1001;
+const isDesktopLayout = ref(
+  typeof window !== 'undefined' && window.innerWidth >= DESKTOP_LAYOUT_MIN_WIDTH
+);
+const sameDeveloperApps = ref<any[]>([]);
+const similarCategoryApps = ref<any[]>([]);
+let recommendRequestId = 0;
 
 /** 新版本说明：上游字段名不固定，兜一下 */
 const newFeatures = computed(() => appDetail.value?.new_features || appDetail.value?.upgrade_msg || '');
@@ -307,66 +321,10 @@ const updateRecords = computed(() => {
     .sort((a, b) => b.time - a.time);
 });
 
-const visibleUpdates = computed(() => updateRecords.value.slice(0, updatesShown.value));
-const hasMoreUpdates = computed(() => updatesShown.value < updateRecords.value.length);
-/** 折叠 = 只留最近两条（不是全收起来） */
-const updatesCollapsed = computed(() => updatesShown.value <= UPDATE_PREVIEW_COUNT);
-
-/* 改动条数时给列表钉一个像素高度做过渡（曲线同「应用介绍」），动画结束再放开 */
-const updateListRef = ref<HTMLElement | null>(null);
-/** 过渡用的像素高度；null = 不限高 */
-const updateListHeight = ref<number | null>(null);
-const updateListStyle = computed(() =>
-  updateListHeight.value === null ? {} : { height: `${updateListHeight.value}px` }
-);
-let updateListTimer = 0;
-
-/** 改动展示条数：先钉住当前高度，等新条目进 DOM 之后再过渡到新高度 */
-const showUpdateCount = async (next: number) => {
-  if (next === updatesShown.value) return;
-  const from = updateListRef.value?.offsetHeight ?? 0;
-
-  if (updateListTimer) window.clearTimeout(updateListTimer);
-  updateListHeight.value = from;
-  await nextTick();
-
-  updatesShown.value = next;
-  await nextTick();
-
-  /* 不能用 scrollHeight：收起时列表还钉着旧高度，量不到变矮后的内容高度 */
-  const listEl = updateListRef.value;
-  const lastItem = listEl?.lastElementChild as HTMLElement | null;
-  const target = listEl && lastItem
-    ? Math.round(lastItem.getBoundingClientRect().bottom - listEl.getBoundingClientRect().top)
-    : from;
-  // 强制回流，否则两个高度会被合并成一帧、过渡不生效
-  void listEl?.offsetHeight;
-  updateListHeight.value = target;
-
-  updateListTimer = window.setTimeout(() => {
-    updateListTimer = 0;
-    updateListHeight.value = null;
-  }, 340);
-};
-
-/** 头部按钮：折叠 / 展开（展开先放一批） */
-const toggleUpdatesCollapse = () => {
-  const next = updatesCollapsed.value
-    ? Math.min(updateRecords.value.length, UPDATE_PREVIEW_COUNT + UPDATE_STEP)
-    : UPDATE_PREVIEW_COUNT;
-  void showUpdateCount(next);
-};
-
-/** 底部「展开更多」：再放一批 */
-const showMoreUpdates = () => {
-  void showUpdateCount(Math.min(updateRecords.value.length, updatesShown.value + UPDATE_STEP));
-};
-
 /** 更新记录是次要信息：详情渲染后再补请求，失败按无记录处理 */
 const loadUpdateRecords = async () => {
   const pkg = appDetail.value?.pkg_name;
   if (!pkg) return;
-  updatesShown.value = UPDATE_PREVIEW_COUNT;
   try {
     const res: any = await hmApi.get<any>(`apps/metrics/${encodeURIComponent(pkg)}`);
     const data = res?.data ?? res;
@@ -375,6 +333,60 @@ const loadUpdateRecords = async () => {
     console.warn('[app-detail] 更新记录加载失败', error);
     metrics.value = [];
   }
+};
+
+const loadRecommendedApps = async (detail: any) => {
+  const requestId = ++recommendRequestId;
+  sameDeveloperApps.value = [];
+  similarCategoryApps.value = [];
+
+  const developerName = String(detail?.developer_name || '').trim();
+  const kindName = String(detail?.kind_name || '').trim();
+  if (!developerName && !kindName) return;
+
+  const [developerResult, categoryResult] = await Promise.allSettled([
+    developerName
+      ? getAppsByDeveloper(developerName, 1, RECOMMEND_LIMIT + 1)
+      : Promise.resolve({ data: [], total: 0 }),
+    kindName
+      ? getAppsByCategory(kindName, 1, RECOMMEND_LIMIT + 1, undefined, undefined, {
+          sort: 'download_count',
+          desc: true,
+        })
+      : Promise.resolve({ data: [], total: 0 }),
+  ]);
+
+  if (requestId !== recommendRequestId) return;
+  sameDeveloperApps.value =
+    developerResult.status === 'fulfilled'
+      ? selectRecommendedApps(developerResult.value.data, detail, RECOMMEND_LIMIT)
+      : [];
+  similarCategoryApps.value =
+    categoryResult.status === 'fulfilled'
+      ? selectRecommendedApps(categoryResult.value.data, detail, RECOMMEND_LIMIT)
+      : [];
+};
+
+const openRecommendedApp = (app: any) => {
+  const appId = app?.app_id || app?.id;
+  if (!appId) return;
+  router.push({
+    name: 'next-app-detail',
+    params: { id: String(appId) },
+    query: { title: app?.name || '' },
+  });
+};
+
+const viewDeveloperApps = () => {
+  const developer = String(appDetail.value?.developer_name || '').trim();
+  if (!developer) return;
+  router.push({ path: '/apps', query: { developer } });
+};
+
+const viewCategoryApps = () => {
+  const category = String(appDetail.value?.kind_name || '').trim();
+  if (!category) return;
+  router.push({ path: '/apps', query: { category } });
 };
 
 /** 设备码 → 名称 + 图标（与应用页设备页签同一套图标；7 = 手表） */
@@ -401,42 +413,21 @@ const ratingCount = computed(() => {
   return Number.isFinite(num) && num > 0 ? num : 0;
 });
 
-/*
- * 桌面端「应用介绍」限高：右栏（应用信息 + 技术信息）到底有多少，介绍就显示多少，
- * 超出的部分收起来给个展开 / 收起。手机端是单列，不做限高。
- */
-const introPanelRef = ref<HTMLElement | null>(null);
-const introBodyRef = ref<HTMLElement | null>(null);
-const introToggleRowRef = ref<HTMLElement | null>(null);
+/** 桌面端左右卡片等高，移动端在 CSS 中按屏高固定卡片高度 */
 const sideRef = ref<HTMLElement | null>(null);
-/** 介绍正文允许的高度（px），由右栏底部决定 */
-const introAvailableHeight = ref(0);
-/** 介绍正文的完整高度（px），展开时作为动画目标高度 */
-const introContentHeight = ref(0);
-/** 正文是否高过右栏底部（只有超过才给展开按钮） */
-const introOverflows = ref(false);
-const introExpanded = ref(false);
+const matchedPanelHeights = ref<{ intro: number | null; update: number | null }>({
+  intro: null,
+  update: null
+});
 
-/** 与 .detail-body 的断点保持一致：>1000px 才是左右两栏（CSS 为 max-width: 1000px 时改单列） */
-const INTRO_CLAMP_MIN_WIDTH = 1001;
-/** 再挤也要留出这么多介绍高度，否则小屏笔记本上只剩两行 */
-const INTRO_MIN_HEIGHT = 180;
-/** 展开 / 收起那一行的高度（首帧按钮还没渲染时先按这个留位，保证和右栏平齐） */
-const INTRO_TOGGLE_ROW_FALLBACK = 33;
-/** 手机端单列：介绍最多显示这么高（再长就收起），取屏高的 45%，并限制在 240–360px */
-const INTRO_MOBILE_MIN_HEIGHT = 240;
-const INTRO_MOBILE_MAX_HEIGHT = 360;
-const INTRO_MOBILE_HEIGHT_RATIO = 0.45;
+const introPanelStyle = computed(() => {
+  const height = matchedPanelHeights.value.intro;
+  return isDesktopLayout.value && height ? { height: `${height}px` } : {};
+});
 
-const isIntroClamped = computed(() => introOverflows.value && !introExpanded.value);
-/*
- * 展开 / 收起都写具体像素高度（不用 none），这样 max-height 才能过渡出动画；
- * 不超长时干脆不限高。
- */
-const introClampStyle = computed(() => {
-  if (!introOverflows.value) return {};
-  const target = introExpanded.value ? introContentHeight.value : introAvailableHeight.value;
-  return { maxHeight: `${target}px` };
+const updatePanelStyle = computed(() => {
+  const height = matchedPanelHeights.value.update;
+  return isDesktopLayout.value && height ? { height: `${height}px` } : {};
 });
 
 let introObserver: ResizeObserver | null = null;
@@ -444,42 +435,38 @@ let introMeasureRaf = 0;
 
 const measureIntro = () => {
   introMeasureRaf = 0;
-  const panel = introPanelRef.value;
-  const body = introBodyRef.value;
   const side = sideRef.value;
-  if (!panel || !body || !side) return;
+  if (!side) return;
 
-  // 展开 / 收起那一行的高度：已经渲染就量，没渲染就按固定值留位（否则第一次量会多出 30px）
-  const toggleRow = introToggleRowRef.value;
-  const toggleRowHeight = toggleRow ? toggleRow.offsetHeight + 6 : INTRO_TOGGLE_ROW_FALLBACK;
+  const desktop = window.innerWidth >= DESKTOP_LAYOUT_MIN_WIDTH;
+  if (isDesktopLayout.value !== desktop) isDesktopLayout.value = desktop;
 
-  let available: number;
-  if (window.innerWidth >= INTRO_CLAMP_MIN_WIDTH) {
-    // 桌面端两栏：介绍高度跟着右侧「技术信息」的底部走
-    const overhead = panel.offsetHeight - body.offsetHeight - (toggleRow ? toggleRow.offsetHeight + 6 : 0);
-    available = Math.max(INTRO_MIN_HEIGHT, side.offsetHeight - overhead - toggleRowHeight);
-  } else {
-    // 手机端单列：右侧信息在下面，改按屏高的比例收住
-    const ratio = window.innerHeight * INTRO_MOBILE_HEIGHT_RATIO;
-    available = Math.round(Math.min(INTRO_MOBILE_MAX_HEIGHT, Math.max(INTRO_MOBILE_MIN_HEIGHT, ratio)));
+  if (desktop) {
+    const sidePanels = side.querySelectorAll<HTMLElement>(':scope > .panel');
+    const infoHeight = sidePanels[0]?.getBoundingClientRect().height ?? 0;
+    const techHeight = sidePanels[1]?.getBoundingClientRect().height ?? 0;
+    const nextHeights = {
+      intro: infoHeight > 0 ? Math.ceil(infoHeight) : null,
+      update: techHeight > 0 ? Math.ceil(techHeight) : null
+    };
+    if (
+      nextHeights.intro !== matchedPanelHeights.value.intro ||
+      nextHeights.update !== matchedPanelHeights.value.update
+    ) {
+      matchedPanelHeights.value = nextHeights;
+    }
+    return;
   }
 
-  introAvailableHeight.value = available;
-  introContentHeight.value = body.scrollHeight;
-  const overflows = body.scrollHeight > available + 2;
-  if (overflows !== introOverflows.value) introOverflows.value = overflows;
-  if (!overflows) introExpanded.value = false;
+  if (matchedPanelHeights.value.intro !== null || matchedPanelHeights.value.update !== null) {
+    matchedPanelHeights.value = { intro: null, update: null };
+  }
 };
 
 /** 多次触发合并到一帧，避免 ResizeObserver 里改高度又触发自己 */
 const scheduleIntroMeasure = () => {
   if (introMeasureRaf) return;
   introMeasureRaf = window.requestAnimationFrame(measureIntro);
-};
-
-const toggleIntro = () => {
-  introExpanded.value = !introExpanded.value;
-  nextTick(scheduleIntroMeasure);
 };
 
 /*
@@ -573,7 +560,11 @@ const handleInstall = () => {
 const fetchDetail = async () => {
   const id = route.params.id as string;
   if (!id) return;
-  
+
+  matchedPanelHeights.value = { intro: null, update: null };
+  recommendRequestId += 1;
+  sameDeveloperApps.value = [];
+  similarCategoryApps.value = [];
   loading.value = true;
   try {
     const res = await getAppDetail(id);
@@ -592,13 +583,13 @@ const fetchDetail = async () => {
       setPageShareMeta(buildAppShareMeta(appDetail.value));
       // 不 await：不拖住首屏
       void loadUpdateRecords();
+      void loadRecommendedApps(appDetail.value);
     }
   } catch (error) {
     console.error('Failed to fetch app detail:', error);
     ElMessage.error('获取应用详情失败');
   } finally {
     loading.value = false;
-    // 正文渲染出来之后再量一次高度，决定要不要收起
     nextTick(scheduleIntroMeasure);
   }
 };
@@ -610,19 +601,16 @@ onMounted(() => {
     introObserver = new ResizeObserver(scheduleIntroMeasure);
   }
   nextTick(() => {
-    // 右栏高度决定介绍能显示多高，它一变就重新量
     if (introObserver && sideRef.value) introObserver.observe(sideRef.value);
     scheduleIntroMeasure();
   });
 });
 
-// 文本与右栏高度变化后重算（切回缓存的页面时也要再量一次）
 watch(appDetail, () => nextTick(scheduleIntroMeasure));
-// 按钮行第一次出现 / 消失后，行高才量得准，再补一次测量
-watch(introOverflows, () => nextTick(scheduleIntroMeasure));
 onActivated(() => nextTick(scheduleIntroMeasure));
 
 onUnmounted(() => {
+  recommendRequestId += 1;
   window.removeEventListener('resize', scheduleIntroMeasure);
   if (introMeasureRaf) window.cancelAnimationFrame(introMeasureRaf);
   introObserver?.disconnect();
@@ -825,6 +813,7 @@ onUnmounted(() => {
 
 .panel {
   padding: 20px 24px;
+  box-sizing: border-box;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
@@ -851,94 +840,41 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 
-/* 「应用介绍」限高：右栏到底就不再多显示，底部渐隐 + 展开 / 收起 */
+/* 「应用介绍」固定卡片高度，正文内部滚动 */
 .intro-panel {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .intro-body {
-  position: relative;
+  flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
-  /* 展开 / 收起的高度过渡 */
-  transition: max-height 0.32s cubic-bezier(0.25, 1, 0.5, 1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
-/* 底部渐隐：收起时淡入，展开时淡出 */
-.intro-body::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 72px;
-  background: linear-gradient(to bottom, transparent, var(--el-bg-color) 82%);
-  opacity: 0;
-  transition: opacity 0.24s ease;
-  pointer-events: none;
-}
-
-.intro-body.is-clamped::after {
-  opacity: 1;
-}
-
-.intro-toggle-row {
-  display: flex;
-  justify-content: center;
-  margin-top: 10px;
-}
-
-/* 展开 / 收起：小胶囊，不用 el-button，免得它的默认样式在深色下脏 */
-.intro-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 14px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 999px;
-  background-color: var(--el-fill-color-light);
-  color: var(--el-text-color-regular);
-  font-size: 12.5px;
-  line-height: 1.6;
-  font-family: inherit;
-  cursor: pointer;
-  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.intro-toggle:hover {
-  color: var(--el-color-primary);
-  border-color: var(--el-color-primary-light-5);
-  background-color: var(--el-color-primary-light-9);
-}
-
-.intro-toggle:focus-visible {
-  outline: 2px solid var(--el-color-primary-light-5);
-  outline-offset: 2px;
-}
-
-.intro-toggle-icon {
-  transition: transform 0.2s ease;
-}
-
-.intro-toggle-icon.is-open {
-  transform: rotate(180deg);
+.intro-body::-webkit-scrollbar {
+  display: none;
 }
 
 /* ---------- 更新记录 ---------- */
 /* 造型同「更新」页的更新历史：卡片不内缩，头部与内容各自带内边距 */
-.update-panel {
+.panel.update-panel {
   padding: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
 .update-header {
   display: flex;
+  flex: 0 0 auto;
   justify-content: space-between;
   align-items: center;
   padding: 14px 16px;
-  cursor: pointer;
-  user-select: none;
 }
 
 .update-title {
@@ -956,33 +892,37 @@ onUnmounted(() => {
   color: var(--el-text-color-secondary);
 }
 
-.update-chevron {
-  transition: transform 0.2s ease;
-  color: var(--el-text-color-secondary);
-}
-
-.update-chevron.is-open {
-  transform: rotate(180deg);
-}
-
 .update-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
   border-top: 1px solid var(--el-border-color-lighter);
   padding: 14px 16px 16px;
+  overflow: hidden;
 }
 
 .update-list {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  /* 展开 / 收起时列表高度过渡 */
-  overflow: hidden;
-  transition: height 0.32s cubic-bezier(0.25, 1, 0.5, 1);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.update-list::-webkit-scrollbar {
+  display: none;
 }
 
 .update-item {
+  flex: 0 0 auto;
   padding: 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
@@ -1018,14 +958,6 @@ onUnmounted(() => {
   color: var(--el-text-color-regular);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* 「展开更多」hover / 按下只变文字色，不点亮整颗胶囊（focus-visible 描边保留） */
-.update-body .intro-toggle:hover,
-.update-body .intro-toggle:active {
-  border-color: var(--el-border-color);
-  background-color: var(--el-fill-color-light);
-  color: var(--el-color-primary);
 }
 
 /* 右侧信息表：标签左、值右，长包名省略号不换行 */
@@ -1156,6 +1088,76 @@ onUnmounted(() => {
   font-size: 22px;
 }
 
+/* ---------- 同开发者 / 同类应用 ---------- */
+.recommend-block {
+  margin-top: 16px;
+}
+
+.recommend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.recommend-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.recommend-title-wrap h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--el-text-color-primary);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recommend-title-wrap span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+
+.recommend-more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.recommend-more:hover {
+  background: var(--el-fill-color);
+  color: var(--el-color-primary);
+}
+
+.recommend-more:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 2px;
+}
+
+.recommend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
 /* ---------- 自适应 ---------- */
 @media (max-width: 1000px) {
   .detail-body {
@@ -1169,6 +1171,7 @@ onUnmounted(() => {
 
   .intro-panel {
     order: 0;
+    height: clamp(240px, 45vh, 360px);
   }
 
   .side {
@@ -1177,6 +1180,7 @@ onUnmounted(() => {
 
   .update-panel {
     order: 2;
+    height: clamp(250px, 42vh, 330px);
   }
 }
 
@@ -1296,6 +1300,64 @@ onUnmounted(() => {
   .info-row dd {
     font-size: 13px;
   }
+
+  .recommend-block {
+    margin-top: 12px;
+  }
+
+  .recommend-head {
+    margin-bottom: 12px;
+  }
+
+  .recommend-title-wrap h2 {
+    font-size: 15px;
+  }
+
+  .recommend-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .recommend-grid :deep(.app-card) {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .recommend-grid :deep(.app-icon-wrapper) {
+    width: 48px;
+    height: 48px;
+    margin: 0 10px 0 0;
+  }
+
+  .recommend-grid :deep(.app-info) {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .recommend-grid :deep(.app-name) {
+    width: 100%;
+    margin-bottom: 4px;
+    font-size: 13.5px;
+  }
+
+  .recommend-grid :deep(.app-category) {
+    display: block;
+    margin: 0;
+    overflow: hidden;
+    color: var(--el-text-color-secondary);
+    font-size: 11.5px;
+    line-height: 1.4;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .recommend-grid :deep(.app-meta) {
+    display: none;
+  }
 }
 
 /* 更窄的手机：四个指标还是排一行，只把字号和内边距收紧，避免数值被省略 */
@@ -1314,6 +1376,24 @@ onUnmounted(() => {
 
   .stat-label {
     font-size: 10.5px;
+  }
+
+  .recommend-grid {
+    gap: 8px;
+  }
+
+  .recommend-grid :deep(.app-card) {
+    padding: 10px 9px;
+  }
+
+  .recommend-grid :deep(.app-icon-wrapper) {
+    width: 42px;
+    height: 42px;
+    margin-right: 8px;
+  }
+
+  .recommend-grid :deep(.app-name) {
+    font-size: 13px;
   }
 }
 

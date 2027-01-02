@@ -354,7 +354,6 @@ const visibleHomeCards = computed(() => (homeCardsReady.value ? homeCards.value 
 const sectionExtraProps = (card: HomeCardConfig) => {
   if (card.key !== 'quick_entries') return {};
   return {
-    title: card.title || '快捷入口',
     entries: card.entries || normalizeQuickEntries(null),
   };
 };

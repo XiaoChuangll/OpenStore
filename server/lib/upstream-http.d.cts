@@ -24,6 +24,7 @@ export declare const proxyGate: {
   stats: () => { limit: number; active: number; waiting: number };
 };
 export declare function streamGuardStats(): { active: number };
+export declare function isUpstreamTimeoutError(error: unknown): boolean;
 export declare function attachStreamGuards(
   response: unknown,
   res: unknown,

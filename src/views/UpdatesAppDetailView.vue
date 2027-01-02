@@ -21,18 +21,6 @@
       </el-skeleton>
     </div>
     <div v-if="appDetail" class="detail-container">
-      <div class="detail-header">
-        <!-- 与「应用」页详情保持一致：获取 + 分享，两个按钮同尺寸、成组靠右 -->
-        <el-tooltip content="打开应用商店" placement="bottom" :show-after="200">
-          <el-button type="primary" round class="detail-action" @click="openAppGallery">获取</el-button>
-        </el-tooltip>
-        <el-tooltip content="复制本页链接" placement="bottom" :show-after="200">
-          <el-button round class="detail-action" aria-label="分享" @click="copyLink">
-            <el-icon><HarmonyShareIcon /></el-icon>
-          </el-button>
-        </el-tooltip>
-      </div>
-
       <div class="detail-card basic-card">
         <el-image :src="appDetail.icon_url" class="app-icon" fit="cover">
           <template #error>
@@ -59,6 +47,17 @@
               <div class="stat-value">{{ downloadsText }}</div>
             </div>
           </div>
+        </div>
+
+        <div class="detail-actions">
+          <el-tooltip content="打开应用商店" placement="bottom" :show-after="200">
+            <el-button type="primary" round class="detail-action" @click="openAppGallery">获取</el-button>
+          </el-tooltip>
+          <el-tooltip content="复制本页链接" placement="bottom" :show-after="200">
+            <el-button round class="detail-action" aria-label="分享" @click="copyLink">
+              <el-icon><HarmonyShareIcon /></el-icon>
+            </el-button>
+          </el-tooltip>
         </div>
       </div>
 
@@ -446,15 +445,15 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.detail-header {
+.detail-actions {
   display: flex;
-  justify-content: flex-end;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 /* 分享 / 获取两个按钮同尺寸 */
-.detail-header :deep(.detail-action) {
+.detail-actions :deep(.detail-action) {
   width: 88px;
   height: 32px;
   padding: 0;
@@ -471,7 +470,7 @@ onBeforeUnmount(() => {
 .basic-card {
   display: flex;
   gap: 16px;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .app-icon {
@@ -509,11 +508,19 @@ onBeforeUnmount(() => {
 }
 
 .app-subtitle {
+  height: 1.5em;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--el-text-color-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-subtitle span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 副标题轮播时的淡入淡出 */
@@ -671,17 +678,46 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 600px) {
-  /* 窄屏：标题与副标题允许换行，不再单行省略；页面留白收一收 */
+  /* 窄屏：副标题固定两行高度，轮播时卡片尺寸保持不变 */
   .updates-app-detail-view {
     padding: 14px 14px 24px;
   }
 
-  .app-name,
-  .app-subtitle {
+  .app-name {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
     overflow-wrap: anywhere;
+  }
+
+  .app-subtitle {
+    height: 3em;
+    overflow: hidden;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  .app-subtitle span {
+    display: -webkit-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .basic-card {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .detail-actions {
+    flex: 1 1 100%;
+  }
+
+  .detail-actions :deep(.detail-action) {
+    flex: 1 1 0;
+    width: auto;
   }
 }
 </style>

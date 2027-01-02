@@ -804,6 +804,7 @@ const handleAdminCommand = async (command: 'dashboard' | 'logout') => {
   flex: 1 1;
   overflow-y: auto;
   padding: 10px 10px 18px;
+  border-top: 1px solid var(--el-border-color-light);
 }
 
 .rail-group {

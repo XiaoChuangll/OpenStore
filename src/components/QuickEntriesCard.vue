@@ -1,11 +1,5 @@
 <template>
   <el-card class="quick-entries-card" shadow="hover">
-    <template #header>
-      <div class="quick-card-header">
-        <span class="card-title">{{ title || '快捷入口' }}</span>
-      </div>
-    </template>
-
     <div v-if="entries.length" class="quick-entries-grid">
       <button
         v-for="(entry, index) in entries"
@@ -46,11 +40,9 @@ defineOptions({ name: 'QuickEntriesCard' });
 const props = withDefaults(
   defineProps<{
     entries?: QuickEntry[];
-    title?: string;
   }>(),
   {
     entries: () => normalizeQuickEntries(null),
-    title: '快捷入口',
   }
 );
 
@@ -84,28 +76,8 @@ const openQuickEntry = async (entry: QuickEntry) => {
   overflow: hidden;
 }
 
-.quick-entries-card :deep(.el-card__header) {
-  padding: 14px 16px;
-}
-
 .quick-entries-card :deep(.el-card__body) {
   padding: 14px 16px;
-}
-
-.quick-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.card-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--el-text-color-primary);
-  font-size: 16px;
-  font-weight: 700;
 }
 
 .quick-entries-grid {
@@ -233,10 +205,6 @@ const openQuickEntry = async (entry: QuickEntry) => {
 }
 
 @media (max-width: 768px) {
-  .quick-entries-card :deep(.el-card__header) {
-    padding: 12px 14px;
-  }
-
   .quick-entries-card :deep(.el-card__body) {
     padding: 0;
   }
@@ -245,9 +213,8 @@ const openQuickEntry = async (entry: QuickEntry) => {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     overflow: hidden;
-    border-bottom-right-radius: 15px;
-    border-bottom-left-radius: 15px;
-    clip-path: inset(0 round 0 0 15px 15px);
+    border-radius: 15px;
+    clip-path: inset(0 round 15px);
   }
 
   .quick-entry-item {

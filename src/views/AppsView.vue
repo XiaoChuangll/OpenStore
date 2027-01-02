@@ -11,14 +11,16 @@
         @keyup.enter="handleSearch"
       >
         <template #suffix>
-          <el-icon 
-            v-if="searchQuery" 
-            class="el-input__icon el-input__clear" 
-            style="margin-right: 8px; cursor: pointer; color: var(--el-text-color-secondary);" 
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="search-clear"
+            aria-label="清空搜索内容"
+            title="清空"
             @click="searchQuery = ''"
           >
-            <CircleClose />
-          </el-icon>
+            <el-icon><CircleClose /></el-icon>
+          </button>
           <el-button class="search-btn" text @click="handleSearch">
             搜索
           </el-button>
@@ -28,9 +30,8 @@
 
     <!-- Device Tabs (Segmented Control) -->
     <div
-      v-if="viewMode !== 'search'"
+      v-if="viewMode === 'home' || viewMode === 'category'"
       class="device-tabs-wrapper"
-      :class="{ 'is-category': viewMode === 'category' }"
     >
       <div class="device-tabs">
         <div
@@ -50,13 +51,19 @@
           :key="device.key"
           class="device-tab"
           :class="{ active: activeDevice === device.key }"
+          :title="device.label"
+          :aria-label="device.label"
           @click="activeDevice = device.key"
           :style="{ width: `${100 / devices.length}%` }"
         >
           <el-icon><component :is="device.icon" v-bind="device.iconProps" /></el-icon>
           <span class="tab-label">{{ device.label }}</span>
           <span
-            v-if="deviceStats[device.key] !== undefined && deviceStats[device.key] !== ''"
+            v-if="
+              deviceStats[device.key] !== undefined &&
+              deviceStats[device.key] !== '' &&
+              deviceStats[device.key] !== '-'
+            "
             class="count-badge"
           >
             {{ deviceStats[device.key] }}
@@ -113,11 +120,12 @@
     <!-- Apps Grid (Search/Category) -->
     <div v-else class="apps-container">
       <div class="view-header">
-        <el-button circle @click="handleBack" class="back-btn">
-          <el-icon><ArrowLeft /></el-icon>
-        </el-button>
         <h2 class="view-title">{{ pageTitle }}</h2>
-        <div class="view-total-badge">共 {{ formatCategoryCount(totalCount || appList.length) }} 个应用</div>
+        <div class="view-total-badge">
+          <span>共</span>
+          <strong>{{ formatCategoryCount(totalCount || appList.length) }}</strong>
+          <span>个应用</span>
+        </div>
       </div>
 
       <div class="apps-grid-container" v-loading="loading && appList.length > 0">
@@ -185,14 +193,23 @@ import { Search, Menu, Connection, CircleClose, ArrowLeft, ArrowRight } from '@e
 // 分类图标集中在 utils 里，和「分类增长排行」共用同一份
 import { CATEGORY_ICON_MAP } from '../utils/category-icons';
 import { useRouter, useRoute } from 'vue-router';
-import { getCategories, searchApps, getDevices, DEVICE_MAP, getAppsByCategory } from '../services/next-api';
+import {
+  getCategories,
+  searchApps,
+  getDevices,
+  DEVICE_MAP,
+  getAppsByCategory,
+  getAppsByDeveloper,
+} from '../services/next-api';
 import AppCard from '../components/AppCard.vue';
 import DeviceIcon from '../components/DeviceIcon.vue';
 import { usePageActive } from '../utils/page-active';
+import { useLayoutStore } from '../stores/layout';
 
 const router = useRouter();
 const route = useRoute();
 const pageActive = usePageActive();
+const layoutStore = useLayoutStore();
 const searchQuery = ref('');
 const activeDevice = ref('all');
 const categories = ref<any[]>([]);
@@ -200,6 +217,21 @@ const appList = ref<any[]>([]);
 const loading = ref(false);
 const categoriesLoading = ref(false);
 const currentPage = ref(1);
+const APP_LIST_CACHE_TTL = 5 * 60 * 1000;
+const APP_LIST_CACHE_LIMIT = 48;
+
+interface AppListSnapshot {
+  data: any[];
+  total: number;
+  hasMore: boolean;
+  timestamp: number;
+}
+
+const appListSnapshots = new Map<string, AppListSnapshot>();
+let appsRequestId = 0;
+let activeListFilterKey = '';
+let activeListRequestKey = '';
+let activeListLoaded = false;
 
 /*
  * 桌面端每页应用数量不再写死：按窗口尺寸动态计算（列数 × 行数），页码随之重算。
@@ -231,10 +263,10 @@ const applyPageSize = () => {
   const next = calcPageSize();
   if (next === pageSize.value) return;
   pageSize.value = next;
-  // 首页分类卡片不涉及分页；不在本页时先只更新每页数量，切回来由 onActivated 重取
+  // 首页分类卡片不涉及分页；不在本页时只更新每页数量，切回来发现尺寸变化再重取
   if (viewMode.value === 'home' || !pageActive.value) return;
   currentPage.value = 1;
-  void fetchApps();
+  reloadCurrentList();
 };
 const handleResize = () => {
   if (resizeTimer) window.clearTimeout(resizeTimer);
@@ -254,14 +286,30 @@ let routeSyncSkipped = false;
 const viewMode = computed(() => {
   if (route.query.q) return 'search';
   if (route.query.category) return 'category';
+  if (route.query.developer) return 'developer';
   return 'home';
 });
 
 const pageTitle = computed(() => {
   if (viewMode.value === 'search') return `"${route.query.q}" 的搜索结果`;
   if (viewMode.value === 'category') return route.query.category as string;
+  if (viewMode.value === 'developer') return route.query.developer as string;
   return '应用分类';
 });
+
+const listFilterKey = () => {
+  const mode = viewMode.value;
+  const parts = [mode, `size=${pageSize.value}`];
+  if (mode === 'search') parts.push(`q=${String(route.query.q || '').trim()}`);
+  if (mode === 'category') {
+    parts.push(`category=${String(route.query.category || '').trim()}`);
+    parts.push(`device=${String(route.query.device || 'all')}`);
+  }
+  if (mode === 'developer') parts.push(`developer=${String(route.query.developer || '').trim()}`);
+  return parts.join('|');
+};
+
+const appListCacheKey = () => `${listFilterKey()}|page=${currentPage.value}`;
 
 const showHomeSkeleton = computed(() => categoriesLoading.value || categories.value.length === 0);
 const categoryPageKey = computed(() => `${activeDevice.value}-${categoryPageVersion.value}`);
@@ -538,10 +586,38 @@ const formatCategoryCount = (count: unknown) => {
   }
 };
 
-const fetchApps = async () => {
+const rememberAppList = (
+  key: string,
+  data: any[],
+  total: number,
+  hasMoreValue: boolean
+) => {
+  if (appListSnapshots.size >= APP_LIST_CACHE_LIMIT) {
+    const oldestKey = appListSnapshots.keys().next().value;
+    if (oldestKey) appListSnapshots.delete(oldestKey);
+  }
+  appListSnapshots.set(key, {
+    data,
+    total,
+    hasMore: hasMoreValue,
+    timestamp: Date.now()
+  });
+};
+
+const fetchApps = async (): Promise<boolean> => {
+  const requestId = ++appsRequestId;
+  const cacheKey = appListCacheKey();
+  const cached = appListSnapshots.get(cacheKey);
+
+  if (cached && Date.now() - cached.timestamp < APP_LIST_CACHE_TTL) {
+    appList.value = cached.data;
+    totalCount.value = cached.total;
+    hasMore.value = cached.hasMore;
+    loading.value = false;
+    return true;
+  }
+
   loading.value = true;
-  // appList.value = []; // Don't clear immediately to avoid flash if possible, or clear if desired. 
-  // Clearing gives better feedback that new data is loading.
   if (currentPage.value === 1) {
     appList.value = [];
     totalCount.value = 0;
@@ -564,7 +640,14 @@ const fetchApps = async () => {
         const aliases = await resolveCategoryAliases(cat, deviceKey && DEVICE_KEYS.has(deviceKey) ? deviceKey : 'all');
         res = await getAppsByCategory(cat, currentPage.value, pageSize.value, deviceId, aliases);
       }
+    } else if (viewMode.value === 'developer') {
+      const developer = typeof route.query.developer === 'string' ? route.query.developer.trim() : '';
+      if (developer) {
+        res = await getAppsByDeveloper(developer, currentPage.value, pageSize.value);
+      }
     }
+
+    if (requestId !== appsRequestId) return false;
 
     if (res) {
       let list = [];
@@ -584,17 +667,34 @@ const fetchApps = async () => {
         // Fallback Heuristic
         hasMore.value = list.length >= pageSize.value;
       }
+      rememberAppList(cacheKey, list, totalCount.value, hasMore.value);
     } else {
       appList.value = [];
       hasMore.value = false;
     }
+    return Boolean(res);
   } catch (error) {
+    if (requestId !== appsRequestId) return false;
     console.error('Failed to fetch apps:', error);
     appList.value = [];
     hasMore.value = false;
+    return false;
   } finally {
-    loading.value = false;
+    if (requestId === appsRequestId) loading.value = false;
   }
+};
+
+const reloadCurrentList = () => {
+  const filterKey = listFilterKey();
+  activeListFilterKey = filterKey;
+  activeListRequestKey = filterKey;
+  activeListLoaded = false;
+
+  void fetchApps().then((ok) => {
+    if (activeListFilterKey !== filterKey) return;
+    activeListLoaded = ok;
+    if (activeListRequestKey === filterKey) activeListRequestKey = '';
+  });
 };
 
 /* 翻页：先取数，等新列表渲染完再滚到列表顶部，避免滚动位置被骨架高度变化夹住。 */
@@ -602,7 +702,8 @@ const changePage = async (delta: number) => {
   const newPage = currentPage.value + delta;
   if (newPage < 1) return;
   currentPage.value = newPage;
-  await fetchApps();
+  const ok = await fetchApps();
+  if (!ok) activeListLoaded = false;
   await nextTick();
   const anchor = document.querySelector('.apps-grid-container') as HTMLElement | null;
   if (anchor) {
@@ -672,14 +773,30 @@ const syncFromRoute = () => {
   }
 
   if (viewMode.value === 'home') {
+    layoutStore.setPageInfo('应用', false);
+  } else {
+    layoutStore.setPageInfo('应用', true, handleBack);
+  }
+
+  if (viewMode.value === 'home') {
+    activeListFilterKey = '';
+    activeListRequestKey = '';
+    activeListLoaded = false;
     fetchCategories();
     fetchDeviceStats();
   } else {
-    currentPage.value = 1;
-    fetchApps();
-    if (viewMode.value === 'category') {
-      const categoryName = typeof route.query.category === 'string' ? route.query.category : '';
-      if (categoryName) void fetchCategoryDeviceStats(categoryName);
+    const filterKey = listFilterKey();
+    const canReuse =
+      filterKey === activeListFilterKey &&
+      (activeListLoaded || activeListRequestKey === filterKey);
+
+    if (!canReuse) {
+      currentPage.value = 1;
+      reloadCurrentList();
+      if (viewMode.value === 'category') {
+        const categoryName = typeof route.query.category === 'string' ? route.query.category : '';
+        if (categoryName) void fetchCategoryDeviceStats(categoryName);
+      }
     }
   }
 };
@@ -687,7 +804,7 @@ const syncFromRoute = () => {
 watch(
   () => route.query,
   () => {
-    if (!pageActive.value) {
+    if (route.name !== 'apps' || !pageActive.value) {
       routeSyncSkipped = true;
       return;
     }
@@ -768,34 +885,51 @@ onBeforeUnmount(() => {
 .search-input :deep(.el-input__wrapper) {
   border-radius: 50px;
   background-color: var(--el-bg-color);
-  box-shadow: none; /* Removed shadow */
-  border: 1px solid var(--el-border-color); /* Added border instead */
+  box-shadow: none;
+  border: 1px solid var(--el-border-color);
   padding-left: 20px;
-  padding-right: 10px; /* Adjust for suffix */
+  padding-right: 10px;
   transition: all 0.3s ease;
   z-index: 1;
 }
 
 .search-input :deep(.el-input__wrapper.is-focus) {
-  box-shadow: none; /* Removed glow */
+  box-shadow: none;
   border-color: var(--el-color-primary);
   z-index: 2;
 }
 
-/* Removed append slot styles */
+.search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  line-height: 1;
+}
+
+.search-clear:hover {
+  color: var(--el-color-primary);
+}
 
 .search-btn {
   background-color: transparent;
   border-radius: 50px;
-  height: 32px; /* Fit inside input */
+  height: 32px;
   padding: 0 16px;
-  color: var(--el-text-color-primary); 
+  color: var(--el-text-color-primary);
   font-weight: 600;
   font-size: 14px;
   border: none;
   box-shadow: none;
   transition: all 0.3s;
-  margin-left: 5px; 
+  margin-left: 5px;
 }
 
 .search-btn:hover {
@@ -1020,25 +1154,22 @@ onBeforeUnmount(() => {
 .view-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   margin-bottom: 24px;
   position: relative;
   min-height: 32px;
 }
 
 .view-title {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: 20px;
   font-weight: 600;
   color: var(--el-text-color-primary);
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  height: 32px; /* Explicit height to match button */
-  line-height: 32px;
-  text-align: center;
+  line-height: 1.35;
+  text-align: left;
   white-space: nowrap;
-  max-width: calc(100% - 180px);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1047,48 +1178,36 @@ onBeforeUnmount(() => {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--el-bg-color) 0%, var(--el-fill-color-light) 100%);
-  color: var(--el-text-color-primary);
-  font-size: 13px;
-  font-weight: 600;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px 0 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--el-fill-color-light) 72%, var(--el-bg-color));
+  color: var(--el-text-color-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
-  text-align: center;
-  line-height: 32px;
-  border: 1px solid var(--el-border-color);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 }
 
-.back-btn {
-  font-size: 18px;
-  padding: 0;
-  width: 32px;
-  height: 32px;
-  line-height: 32px;
-  color: var(--el-color-primary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--el-color-primary-light-7);
-  background-color: var(--el-color-primary-light-9);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
-  transition: all 0.2s ease;
+.view-total-badge::before {
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+  content: '';
+  flex: 0 0 auto;
 }
 
-.back-btn:hover {
-  background-color: var(--el-color-primary-light-8);
-  border-color: var(--el-color-primary-light-5);
-  color: var(--el-color-primary);
-  box-shadow: 0 6px 14px color-mix(in srgb, var(--el-color-primary) 18%, transparent);
-  transform: translateX(-1px);
-}
-
-.back-btn:active {
-  transform: translateX(0);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--el-color-primary) 14%, transparent);
+.view-total-badge strong {
+  color: var(--el-text-color-primary);
+  font-size: 14.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .apps-grid {
@@ -1191,29 +1310,18 @@ onBeforeUnmount(() => {
     margin-bottom: 16px;
   }
 
-  .device-tab .el-icon,
+  .device-tab .tab-label,
   .device-tab .count-badge {
     display: none;
   }
   
   .device-tab {
-    padding: 8px 2px;
-    font-size: 13px;
+    padding: 10px 2px;
   }
 
-  .device-tabs-wrapper.is-category .device-tab {
-    gap: 3px;
-    padding: 8px 1px;
-    font-size: 12px;
-  }
-
-  .device-tabs-wrapper.is-category .count-badge {
+  .device-tab .el-icon {
     display: inline-flex;
-    min-width: 13px;
-    height: 13px;
-    padding: 0 3px;
-    font-size: 8.5px;
-    line-height: 13px;
+    font-size: 19px;
   }
 
   .categories-grid {
@@ -1246,19 +1354,21 @@ onBeforeUnmount(() => {
   }
 
   .view-header {
-    gap: 6px;
+    gap: 10px;
   }
 
   .view-title {
     font-size: 18px;
-    max-width: calc(100% - 150px);
   }
 
   .view-total-badge {
-    height: 30px;
-    padding: 0 12px;
-    font-size: 12px;
-    line-height: 30px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .view-total-badge strong {
+    font-size: 13px;
   }
 }
 
@@ -1392,15 +1502,14 @@ onBeforeUnmount(() => {
     min-height: 30px;
   }
 
-  .view-title {
-    max-width: calc(100% - 124px);
+  .view-total-badge {
+    height: 27px;
+    padding: 0 7px;
+    font-size: 10.5px;
   }
 
-  .view-total-badge {
-    height: 28px;
-    padding: 0 10px;
-    font-size: 11px;
-    line-height: 28px;
+  .view-total-badge strong {
+    font-size: 12.5px;
   }
 
   .categories-grid-skeleton .category-card {
@@ -1452,27 +1561,4 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 窄屏：标题回到正常文档流，长分类名允许折行，不再靠「绝对居中 + 固定余量」硬挤 */
-@media (max-width: 640px) {
-  .view-title {
-    position: static;
-    transform: none;
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: none;
-    height: auto;
-    line-height: 1.3;
-    text-align: left;
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 360px) {
-  .device-tabs-wrapper.is-category .count-badge {
-    display: none;
-  }
-}
 </style>

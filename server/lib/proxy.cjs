@@ -13,7 +13,8 @@ const {
   API_STREAM_MAX_MS,
   PROXY_QUEUE_WAIT_MS,
   proxyGate,
-  attachStreamGuards
+  attachStreamGuards,
+  isUpstreamTimeoutError
 } = require('./upstream-http.cjs');
 
 // 这些头由 axios / Node 自己管理，不能原样转发给上游
@@ -43,7 +44,7 @@ const createProxy = (target, pathRewrite) => async (req, res) => {
   const release = await proxyGate.acquire(PROXY_QUEUE_WAIT_MS);
   if (!release) {
     pushLiveLog('warn', `上游代理繁忙，已拒绝 ${req.method} ${url}`, { kind: 'upstream', path: url });
-    return res.status(503).json({ error: '服务繁忙，请稍后重试' });
+    return res.status(503).json({ error: '服务繁忙，请稍后重试', code: 'proxy_busy' });
   }
   let released = false;
   const releaseOnce = () => {
@@ -126,7 +127,11 @@ const createProxy = (target, pathRewrite) => async (req, res) => {
     pushLiveLog('error', `上游代理失败 ${req.method} ${url}：${error.message}`, { kind: 'upstream' });
     if (!res.headersSent) {
       // 只回通用文案：error.message 里通常带着上游主机名/IP，细节已进实时日志
-      res.status(500).json({ error: '服务暂时不可用，请稍后重试' });
+      const timedOut = isUpstreamTimeoutError(error);
+      res.status(timedOut ? 504 : 502).json({
+        error: timedOut ? '上游请求超时，请稍后重试' : '上游服务暂时不可用，请稍后重试',
+        code: timedOut ? 'upstream_timeout' : 'upstream_network'
+      });
     }
   }
 };

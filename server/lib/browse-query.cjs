@@ -26,6 +26,7 @@ const isBrowseCondition = (condition) => {
   if (Array.isArray(condition.or)) return condition.or.every(isBrowseCondition);
   // 负向条件（比如「排除华为」）不会是用户输入的关键词
   if (String(condition.op || '').startsWith('not_')) return true;
+  if (condition.key === 'developer_name') return condition.op === 'eq';
   if (BROWSE_KEY_WHITELIST.has(condition.key)) return true;
   // 兜底：原来的「匹配全部」条件
   return String(condition.value ?? '') === '%';

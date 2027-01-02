@@ -139,6 +139,12 @@ const streamGuardStats = () => ({ active: activeStreams });
 /** 时长文案：不足 1 秒显示毫秒，否则显示秒 */
 const durationText = (ms) => (ms >= 1000 ? `${Math.round(ms / 1000)} 秒` : `${Math.round(ms)} 毫秒`);
 
+const isUpstreamTimeoutError = (error) => {
+  const code = String(error?.code || '').toUpperCase();
+  if (code === 'ETIMEDOUT' || code === 'ECONNABORTED') return true;
+  return /timeout/i.test(String(error?.message || ''));
+};
+
 /**
  * 给正在回吐的流式响应装三道闸：
  * 客户端断开即掐断上游、上游 socket 空闲超时、单次传输总时长上限（SSE 除外）。
@@ -294,5 +300,6 @@ module.exports = {
   createGate,
   proxyGate,
   streamGuardStats,
-  attachStreamGuards
+  attachStreamGuards,
+  isUpstreamTimeoutError
 };
